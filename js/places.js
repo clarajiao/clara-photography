@@ -63,9 +63,9 @@ function groupFor(code) {
 function stopsFor(code) {
     return [...groupFor(code), ...(regions[code].stops || [])];
 }
-function firstAlbum(code) {
+function firstAlbum(code, preferred = regions[code].start) {
     const group = groupFor(code);
-    return group.find(a => a.page && a.cover) || group[0];
+    return group.find(a => a.id === preferred) || group.find(a => a.page && a.cover) || group[0];
 }
 function position(code, album) {
     return projectPlace(...(album?.location || regions[code].location));
@@ -73,7 +73,7 @@ function position(code, album) {
 
 const markers = svg.querySelector('.markers');
 for (const code of Object.keys(regions)) {
-    const album = firstAlbum(code);
+    const album = firstAlbum(code, regions[code].marker);
     if (album || !geography[code]) {
         const [cx, cy] = position(code, album);
         pins.set(code, draw(markers, 'circle', {cx, cy, r: 5, 'data-region': code}));
@@ -174,10 +174,11 @@ function focusMap(zooming = false) {
     svg.style.transform = 'translate(' + (dx / 12) + '%, ' + (dy / 5.6) + '%) scale(' + scale + ')';
     const label = site.t(featured?.place || featured?.name || region.name);
     // In the overview tuck the name into open water, away from the European pins.
-    const left = !closeUp && (['ES', 'PT', 'FR'].includes(activeRegion) || x > 990);
+    const pacific = activeRegion === 'CA' && featured?.location[0] < -110;
+    const left = !closeUp && (pacific || ['ES', 'PT', 'FR'].includes(activeRegion) || x > 990);
     const dir = left ? -1 : 1;
-    const end = closeUp ? 55 : ({ FR: -12, US: 70, CN: 40, ES: 80, TW: 22 }[activeRegion] ?? 55);
-    const arm = closeUp ? 44 : ({ CN: 27, US: 26, ES: 65, FR: 45 }[activeRegion] ?? 42);
+    const end = closeUp ? 55 : ({ FR: -12, US: 70, CA: pacific ? 48 : -42, CN: 40, ES: 80, TW: 22 }[activeRegion] ?? 55);
+    const arm = closeUp ? 44 : ({ CN: 27, US: 26, CA: pacific ? 17 : 56, ES: 65, FR: 45 }[activeRegion] ?? 42);
     callout.classList.toggle('tracking', zooming && !leavingCities);
     callout.style.transform = 'translate(' + (x * scale + dx) + 'px,' + (y * scale + dy) + 'px)';
     const target = document.createElementNS(svg.namespaceURI, 'g');

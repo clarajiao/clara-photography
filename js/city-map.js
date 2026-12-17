@@ -69,6 +69,9 @@ function cityMap(layer, stops, preview) {
         // On a wide itinerary with two dense coasts, use the empty inland space.
         const coasts = left.length >= 3 && right.length >= 6 && gapX > spanX * .42;
         const wrap = (coasts || eastern) && compact;
+        // On a narrow map, put a short southern itinerary below the land.
+        const southern = compact && bounds && items.length <= 4 &&
+            Math.min(...ys) > (bounds[1] + bounds[3]) / 2;
         const usable = wrap ? w * .59 : Math.max(.25 * w, w - west - east);
         let k = Math.min(usable / spanX, h * (wrap ? .29 : .56) / spanY, w / 70);
         let dx = (wrap ? w / 2 : (west + w - east) / 2) - midX * k;
@@ -79,9 +82,10 @@ function cityMap(layer, stops, preview) {
             const y0 = Math.min(bounds[1], ...ys), y1 = Math.max(bounds[3], ...ys);
             const space = compact ? w * .78 : usable;
             const height = wrap ? (eastern ? .54 : .38) : .83;
-            k = Math.min(space / (x1 - x0), h * height / (y1 - y0));
+            const mapHeight = southern ? h - 82 : h;
+            k = Math.min(space / (x1 - x0), mapHeight * height / (y1 - y0));
             dx = (w + (compact ? 0 : west - east)) / 2 - (x0 + x1) * k / 2;
-            dy = h * .49 - (y0 + y1) * k / 2;
+            dy = mapHeight * .49 - (y0 + y1) * k / 2;
         }
         for (const p of items) {
             p.cx = dx + p.x * k;
@@ -96,7 +100,16 @@ function cityMap(layer, stops, preview) {
             const crowded = items.some(q => p !== q && Math.hypot(q.cx - p.cx, q.cy - p.cy) < 8);
             p.node.classList.toggle('crowded', crowded);
         }
-        if (wrap) {
+        if (southern) {
+            const ordered = [...items].sort((a, b) => a.cx - b.cx);
+            const y = Math.min(bottom - 42, Math.max(...ys) * k + dy + 49);
+            ordered.forEach((p, i) => {
+                const row = Math.min(i, items.length - 1 - i);
+                const margin = Math.max(p.width + pad, w * (.27 + row * .13));
+                const dir = i < items.length / 2 ? -1 : 1;
+                placeLabel(p, dir, dir < 0 ? margin : w - margin, y + row * 42, 42);
+            });
+        } else if (wrap) {
             const sorted = [...items].sort((a, b) => a.x - b.x);
             const half = Math.ceil(items.length / 2);
             wrapLabels(sorted.slice(0, half), -1, w, h);

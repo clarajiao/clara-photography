@@ -42,12 +42,13 @@ const albums = [
 
 // The original hand-drawn routes also included places without albums.
 // Province names use approximate regional centers, not specific cities.
+// "start" picks the opening photo. "marker" keeps neighboring countries distinct on the world map.
 const regions = {
-    US: { name: ['United States', '美国', '미국', 'アメリカ'], location: [-98, 39], stops: [
+    US: { name: ['United States', '美国', '미국', 'アメリカ'], location: [-98, 39], marker: 'charleston', stops: [
         { name: ['Washington, D.C.', '华盛顿特区', '워싱턴 D.C.', 'ワシントンD.C.'], short: ['D.C.', '华盛顿', '워싱턴', 'ワシントン'], location: [-77.037, 38.907] },
         { name: ['Seattle', '西雅图', '시애틀', 'シアトル'], location: [-122.332, 47.606] }
     ] },
-    CA: { name: ['Canada', '加拿大', '캐나다', 'カナダ'], location: [-105, 57] },
+    CA: { name: ['Canada', '加拿大', '캐나다', 'カナダ'], location: [-105, 57], start: 'toronto', marker: 'vancouver' },
     CN: { name: ['China', '中国', '중국', '中国'], location: [104, 37], stops: [
         { name: ['Beijing', '北京', '베이징', '北京'], location: [116.407, 39.904] },
         { name: ['Shanghai', '上海', '상하이', '上海'], location: [121.474, 31.23] },

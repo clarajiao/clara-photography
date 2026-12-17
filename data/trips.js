@@ -162,6 +162,29 @@ const trips = [
         ]
     },
     {
+        id: 'quebec-city', region: 'CA', date: [2025, 6],
+        name: ['Québec City', '魁北克城', '퀘벡시티', 'ケベック・シティ'],
+        stops: [
+            { id: 'quebec-city', location: [-71.208, 46.814],
+                photos: [
+                    { file: 'trips/quebec-umbrellas.webp', cover: true, caption: ['Château Frontenac above a canopy of umbrellas', '彩伞上方，芳堤娜城堡露出屋顶', '알록달록한 우산 너머로 보이는 샤토 프롱트낙', '色とりどりの傘の向こうにシャトー・フロントナック'] },
+                    { file: 'trips/quebec-frontenac.webp', caption: ['Copper roofs and brickwork in Old Québec', '魁北克老城的铜屋顶和砖墙', '퀘벡 구시가지의 구리 지붕과 벽돌담', 'ケベック旧市街の銅屋根とレンガの壁'] }
+                ] }
+        ]
+    },
+    {
+        id: 'toronto', region: 'CA', date: [2025, 5],
+        name: ['Toronto', '多伦多', '토론토', 'トロント'],
+        stops: [
+            { id: 'toronto', location: [-79.383, 43.653],
+                photos: [
+                    { file: 'trips/toronto-high-park.webp', cover: true, caption: ['The last cherry blossoms of spring in High Park', '海柏公园，春末的最后一拨樱花', '하이 파크에 남은 봄의 마지막 벚꽃', 'ハイパーク、春の終わりに咲く桜'] },
+                    { file: 'trips/toronto-pink-tulips.webp', caption: ['Pink tulips and the shadows of branches', '粉色郁金香和路面上的树影', '분홍 튤립과 길 위에 드리운 나뭇가지 그림자', 'ピンクのチューリップと道に落ちる枝の影'] },
+                    { file: 'trips/toronto-orange-tulips.webp', caption: ['A flame of orange against the stone wall', '石墙边的一片橙红', '돌담을 따라 피어난 주황빛 튤립', '石垣に沿って咲くオレンジ色のチューリップ'] }
+                ] }
+        ]
+    },
+    {
         id: 'sicily', region: 'IT', date: [2025, 4],
         name: ['Sicily', '西西里', '시칠리아', 'シチリア'],
         stops: [
@@ -210,6 +233,29 @@ const trips = [
                 photos: [
                     { file: 'trips/chicago-sunset.webp', cover: true, caption: ['Sunset over the Chicago skyline and Lake Michigan', '晚霞下的芝加哥天际线与密歇根湖', '노을이 물든 시카고의 스카이라인과 미시간호', '夕焼けに染まるシカゴの街並みとミシガン湖'] },
                     { file: 'trips/chicago.webp', detailOnly: true, caption: ['Chicago from above, with Lake Michigan beyond', '从高处眺望芝加哥和远处的密歇根湖', '시카고 도심 너머로 보이는 미시간호', '眼下のシカゴと遠くに見えるミシガン湖'] }
+                ] }
+        ]
+    },
+    {
+        id: 'vancouver', region: 'CA', date: [2024, 11],
+        name: ['Vancouver', '温哥华', '밴쿠버', 'バンクーバー'],
+        stops: [
+            { id: 'vancouver', location: [-123.121, 49.283],
+                photos: [
+                    { file: 'trips/vancouver-steam-clock.webp', cover: true, caption: ['Steam drifting past the streetlamps in Gastown', '煤气镇，蒸汽钟旁的灯光', '개스타운 가로등을 스치는 증기시계의 수증기', 'ギャスタウンの街灯をかすめる蒸気時計の煙'] },
+                    { file: 'trips/vancouver-lions-gate.webp', caption: ['The road through Stanley Park to Lions Gate Bridge', '穿过斯坦利公园，通往狮门桥', '스탠리 파크를 지나 라이언스 게이트 브리지로 가는 길', 'スタンレーパークからライオンズゲートブリッジへ続く道'] },
+                    { file: 'trips/vancouver-lights.webp', caption: ['A row of trees lit up after dark', '入夜后，树梢亮起一排灯', '어둠이 내리자 불이 켜진 가로수', '日暮れの後、明かりがともる並木'] }
+                ] }
+        ]
+    },
+    {
+        id: 'montreal', region: 'CA', date: [2024, 9],
+        name: ['Montréal', '蒙特利尔', '몬트리올', 'モントリオール'],
+        stops: [
+            { id: 'montreal', location: [-73.567, 45.502],
+                photos: [
+                    { file: 'trips/montreal-flowers.webp', cover: true, caption: ['An arch of red flowers in Old Montréal', '蒙特利尔老城，巷口的红花拱门', '올드 몬트리올 골목의 붉은 꽃 아치', 'モントリオール旧市街、路地を彩る赤い花のアーチ'] },
+                    { file: 'trips/montreal-rain.webp', caption: ['A steeple in the rain beyond Rue Saint-Vincent', '雨中的圣文森特街口，远处的尖塔', '비 내리는 생뱅상 거리 너머의 첨탑', '雨のサンヴァンサン通りの向こうに見える尖塔'] }
                 ] }
         ]
     }

@@ -14,15 +14,17 @@ async function checkAlbumWall(page) {
     const ids = await page.locator('.album').evaluateAll(nodes => nodes.map(n => n.id));
     assert.deepEqual(ids, [
         'cover-spain', 'cover-charleston', 'cover-japan', 'cover-las-vegas', 'cover-north-carolina',
-        'cover-portugal', 'cover-san-jose',
-        'cover-sicily', 'cover-greece', 'cover-chicago', 'pitts', 'boston', 'nyc', 'hk', 'barcelona', 'paris', 'italy'
+        'cover-portugal', 'cover-san-jose', 'cover-quebec-city', 'cover-toronto',
+        'cover-sicily', 'cover-greece', 'cover-chicago', 'cover-vancouver', 'cover-montreal',
+        'pitts', 'boston', 'nyc', 'hk', 'barcelona', 'paris', 'italy'
     ]);
     const tripIds = ids.filter(id => id.startsWith('cover-'));
     const covers = await page.locator('.trip-cover img').evaluateAll(images =>
         images.map(img => img.getAttribute('src').split('/').pop()));
     assert.deepEqual(covers, ['madrid-tower.webp', 'charleston.webp', 'hitoyoshi-torii.webp',
         'page-glen-canyon.webp', 'durham-chapel.webp', 'rossio.webp',
-        'south-bay.webp', 'taormina.webp', 'santorini.webp', 'chicago-sunset.webp']);
+        'south-bay.webp', 'quebec-umbrellas.webp', 'toronto-high-park.webp', 'taormina.webp', 'santorini.webp',
+        'chicago-sunset.webp', 'vancouver-steam-clock.webp', 'montreal-flowers.webp']);
     const previews = await page.evaluate(() => visits.filter(s => s.preview).map(s => s.cover.split('/').pop()));
     assert.deepEqual(previews.sort(), [...covers, 'seville-vault.webp', 'malaga.webp', 'granada.webp',
         'kumamoto.webp', 'kyoto.webp', 'sintra.webp', 'porto-altar.webp', 'stanford.webp', 'athens-portico.webp'].sort());

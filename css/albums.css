@@ -49,7 +49,10 @@ cite { display: block; margin-top: 1.1em; font-style: normal; }
 #barcelona img { aspect-ratio: 918 / 1170; }
 #paris img { aspect-ratio: 772 / 1008; }
 .trip-cover img { aspect-ratio: auto var(--ratio, 4 / 3); object-fit: contain; }
-#cover-spain, #cover-charleston { --ratio: 3 / 4; }
+#cover-spain, #cover-charleston, #cover-toronto { --ratio: 3 / 4; }
+#cover-quebec-city { --ratio: 1080 / 1008; }
+#cover-vancouver { --ratio: 1776 / 940; }
+#cover-montreal { --ratio: 1080 / 940; }
 #cover-las-vegas { --ratio: 9 / 16; }
 #cover-north-carolina { --ratio: 1080 / 956; }
 #cover-japan, #cover-sicily, #cover-portugal, #cover-greece { --ratio: 16 / 9; }

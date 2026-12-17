@@ -40,8 +40,12 @@ async function checkTerrain(page) {
         await page.mouse.move(...riverPoint);
         assert.ok((await note.textContent()).endsWith(river));
         if (code === 'CA') {
-            assert.ok(await page.locator('.route').isHidden());
-            assert.equal(await page.locator('.markers [data-region=CA]').count(), 0);
+            assert.ok(await page.locator('.route').isVisible());
+            assert.equal(await page.locator('.markers [data-region=CA]').count(), 1);
+            assert.deepEqual((await page.locator('.city text').allTextContents()).sort(),
+                ['Montréal', 'Québec City', 'Toronto', 'Vancouver']);
+            assert.equal(await page.textContent('.city[aria-current] text'), 'Toronto');
+            assert.deepEqual(await page.evaluate(checkCities), []);
         }
         await page.click('.zoom');
     }
@@ -64,7 +68,7 @@ function checkCities(sweep) {
         for (const lang of ['en','zh','ja','ko']) {
             document.querySelector('.language-toggle').click();
             document.querySelector('.language-menu button[lang=' + lang + ']').click();
-            for (const code of ['US','CN','IT','ES','PT','GR','JP']) {
+            for (const code of ['US','CA','CN','IT','ES','PT','GR','JP']) {
                 document.querySelector('button[data-region=' + code + ']').click();
                 for (const issue of checkCities()) issues.push([lang, code, issue]);
             }
@@ -89,6 +93,9 @@ function checkCities(sweep) {
         if (overlap(bounds, zoom)) errors.push(label + ' under zoom');
         for (const [prev, name] of boxes) if (overlap(bounds, prev)) errors.push(name + ' overlaps ' + label);
         boxes.push([bounds, label]);
+        if (activeRegion === 'CA' && items.some(city => overlap(bounds, city.querySelector('circle').getBoundingClientRect()))) {
+            errors.push(label + ' covering a Canadian city marker');
+        }
         if (item.getAttribute('href') !== stops[i].getAttribute('href')) errors.push('Wrong album for ' + label);
         const stop = stopsFor(activeRegion)[i];
         const point = new DOMPoint(...projectPlace(...stop.location)).matrixTransform(matrix);
@@ -174,7 +181,7 @@ function checkCities(sweep) {
         await zoom.click();
         for (const lang of ['zh', 'ja', 'ko', 'en']) {
             await chooseLanguage(page, lang);
-            for (const code of ['FR','US','CN','IT','ES','PT','TW']) {
+            for (const code of ['FR','US','CA','CN','IT','ES','PT','TW']) {
                 await region(code);
                 if (await zoom.getAttribute('aria-pressed') === 'true') await zoom.click();
                 const label = await pin.boundingBox();
@@ -224,7 +231,10 @@ function checkCities(sweep) {
         await phone.tap('.border-key');
         assert.ok(await phone.locator('.borders').isHidden());
         assert.ok(await phone.locator('.course').first().isVisible());
+        assert.equal(await phone.textContent('.city[aria-current] text'), '多伦多');
+        await phone.tap('.city[href$="#montreal"] text');
+        await phone.waitForURL(url => url.href.endsWith('albums.html?lang=zh#montreal'), {timeout: 4000});
         assert.deepEqual(errors, []);
-        console.log('Offline map, previews, zoom, touch, 7 multi-stop regions × 4 languages × 6 widths OK');
+        console.log('Offline map, previews, zoom, touch, 8 multi-stop regions × 4 languages × 6 widths OK');
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
