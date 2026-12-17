@@ -38,25 +38,92 @@ function simplify(points, tolerance) {
     return points.filter((_, i) => keep.has(i));
 }
 
-function draw(geometry) {
+function pathData(points) {
+    // Relative coordinates in tenths of a unit keep the paths compact.
+    let result = '', x = 0, y = 0;
+    points.forEach(([px, py], index) => {
+        const u = Math.round(px * 10), v = Math.round(py * 10);
+        if (!index) result += 'M' + u + ',' + v + 'l';
+        else result += (index > 1 ? ' ' : '') + (u - x) + ',' + (v - y);
+        x = u; y = v;
+    });
+    return result;
+}
+
+function draw(geometry, tolerance = .18) {
     const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
     let result = '';
     for (const polygon of polygons) {
         for (const ring of polygon) {
-            const points = simplify(ring.map(p => projectPlace(...p)), .18);
+            const points = simplify(ring.map(p => projectPlace(...p)), tolerance);
             if (points.length < 4) continue;
-            let x = 0, y = 0;
-            // Relative coordinates in tenths of a unit keep the paths compact.
-            points.slice(0, -1).forEach(([px, py], index) => {
-                const u = Math.round(px * 10), v = Math.round(py * 10);
-                if (!index) result += 'M' + u + ',' + v + 'l';
-                else result += (index > 1 ? ' ' : '') + (u - x) + ',' + (v - y);
-                x = u; y = v;
-            });
-            result += 'Z';
+            result += pathData(points.slice(0, -1)) + 'Z';
         }
     }
     return result;
+}
+
+// Internal boundaries, river courses and hover areas can be updated separately
+// from the global relief. Web pages load only the simplified local paths.
+if (process.argv.includes('--details')) {
+    const details = {};
+    const codes = {};
+    for (const {properties: p, geometry} of features('50m_admin_1_states_provinces')) {
+        codes[p.adm0_a3] = p.iso_a2;
+        const country = details[p.iso_a2] ??= {
+            bounds: [Infinity, Infinity, -Infinity, -Infinity], states: [], borders: '', rivers: [], lakes: ''
+        };
+        const en = p.iso_3166_2 === 'US-DC' ? p.name : p.name_en || p.name;
+        country.states.push({name: [en, p.name_zh || en, p.name_ko || en, p.name_ja || en], d: draw(geometry)});
+        // Frame the contiguous US and avoid crossing the antimeridian in Russia.
+        if (['US-AK', 'US-HI'].includes(p.iso_3166_2)) continue;
+        const rings = geometry.type === 'Polygon' ? geometry.coordinates : geometry.coordinates.flat();
+        for (const ring of rings) for (const [lon, lat] of ring) {
+            if (p.iso_a2 === 'RU' && lon < 0) continue;
+            const [x, y] = projectPlace(lon, lat);
+            const b = country.bounds;
+            b[0] = Math.min(b[0], Math.floor(x)); b[1] = Math.min(b[1], Math.floor(y));
+            b[2] = Math.max(b[2], Math.ceil(x)); b[3] = Math.max(b[3], Math.ceil(y));
+        }
+    }
+    const lines = g => (g.type === 'LineString' ? [g.coordinates] : g.coordinates)
+        .map(line => simplify(line.map(p => projectPlace(...p)), .09)).filter(line => line.length > 1);
+    for (const {properties: p, geometry} of features('50m_admin_1_states_provinces_lines')) {
+        details[codes[p.ADM0_A3]].borders += lines(geometry).map(pathData).join('');
+    }
+    // Lake centerlines connect the reaches on opposite sides of a reservoir.
+    for (const {properties: p, geometry} of features('50m_rivers_lake_centerlines')) {
+        if (!p.name || p.name.includes('Canal')) continue;
+        const name = ({'Chang Jiang': 'Yangtze', 'Heilong Jiang': 'Amur'})[p.name] || p.name;
+        const paths = lines(geometry);
+        for (const country of Object.values(details)) {
+            const [l, t, r, b] = country.bounds;
+            const d = paths.filter(line => line.some(([x, y]) => l <= x && x <= r && t <= y && y <= b))
+                .map(pathData).join('');
+            if (!d) continue;
+            const river = country.rivers.find(r => r.name === name);
+            if (river) {
+                river.d += d;
+                river.major ||= p.scalerank <= 3;
+            } else country.rivers.push({name, major: p.scalerank <= 3, d});
+        }
+    }
+    for (const {properties: p, geometry} of features('50m_lakes')) {
+        if (p.min_zoom <= 3) continue; // Already in the base map.
+        const rings = geometry.type === 'Polygon' ? geometry.coordinates : geometry.coordinates.flat();
+        for (const country of Object.values(details)) {
+            const [l, t, r, b] = country.bounds;
+            for (const ring of rings) {
+                const [x, y] = projectPlace(...ring[0]);
+                if (l <= x && x <= r && t <= y && y <= b) {
+                    country.lakes += draw({type: 'Polygon', coordinates: [ring]}, .06);
+                }
+            }
+        }
+    }
+    const note = '// Natural Earth 1:50m, public domain. Generated by tools/atlas.cjs --details.\n';
+    fs.writeFileSync(path.join(root, 'data/geography.js'), note + 'const geography = ' + JSON.stringify(details) + ';\n');
+    return;
 }
 
 const countries = {};

@@ -6,6 +6,11 @@ const detail = document.querySelector('.route');
 const callout = document.querySelector('.callout');
 const mapWindow = frame.querySelector('.map-window');
 const cityLayer = frame.querySelector('.cities');
+const showDetails = terrainDetails(frame, svg.querySelector('.geography'));
+const atlas = frame.closest('.atlas');
+const expand = frame.querySelector('.expand');
+const annotation = frame.querySelector('.annotation');
+for (const [code, name] of Object.entries(atlasOnly)) regions[code] ??= { name };
 let cities;
 let showPreview;
 const buttons = new Map();
@@ -39,6 +44,8 @@ for (const [code, d] of Object.entries(worldShapes)) {
     if (!d) continue;
     const path = draw(land, 'path', {d, 'fill-rule': 'evenodd'});
     if (regions[code]) {
+        path.id = 'land-' + code;
+        if (geography[code] && !groupFor(code).length) path.classList.add('geographic-only');
         path.dataset.region = code;
         paths.set(code, path);
     }
@@ -66,18 +73,21 @@ function position(code, album) {
 
 const markers = svg.querySelector('.markers');
 for (const code of Object.keys(regions)) {
-    const [cx, cy] = position(code, firstAlbum(code));
-    const pin = draw(markers, 'circle', {cx, cy, r: 5, 'data-region': code});
-    pins.set(code, pin);
+    const album = firstAlbum(code);
+    if (album || !geography[code]) {
+        const [cx, cy] = position(code, album);
+        pins.set(code, draw(markers, 'circle', {cx, cy, r: 5, 'data-region': code}));
+    }
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.region = code;
     button.setAttribute('aria-controls', 'route');
-    controls.append(button);
+    if (!atlasOnly[code] || album) controls.append(button);
     buttons.set(code, button);
-    for (const el of [button, pin, paths.get(code)].filter(Boolean)) {
+    for (const el of [button, pins.get(code), paths.get(code)].filter(Boolean)) {
         el.addEventListener('click', () => {
-            const showCities = stopsFor(code).length > 1;
+            if (!atlas.classList.contains('expanded') && scrollY > 0) window.scrollTo(0, 0);
+            const showCities = stopsFor(code).length > 1 || !!geography[code];
             if (activeRegion === code) {
                 if (!closeUp && showCities) toggleZoom();
                 return;
@@ -111,12 +121,14 @@ function bindPreview(node, stop) {
 
 let fittedWidth, fittedHeight;
 function fitCities() {
-    const {width, height} = mapWindow.getBoundingClientRect();
+    const {width, height, left, top} = mapWindow.getBoundingClientRect();
+    const base = annotation.getBoundingClientRect();
     fittedWidth = width;
     fittedHeight = height;
-    const {dx, dy, k} = cities.layout(width, height, featured);
+    const {dx, dy, k} = cities.layout(width, height, featured, geography[activeRegion]?.bounds);
     svg.style.setProperty('--map-unit', 1 / k);
-    svg.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + k * 1200 / width + ')';
+    svg.style.transform = 'translate(' + (dx + left - base.left) + 'px,' + (dy + top - base.top) +
+        'px) scale(' + k * 1200 / base.width + ')';
 }
 new ResizeObserver(([entry]) => {
     const {width, height} = entry.contentRect;
@@ -130,8 +142,11 @@ new ResizeObserver(([entry]) => {
 function focusMap(zooming = false) {
     const stops = stopsFor(activeRegion).filter(stop => stop.location);
     const multiple = stops.length > 1;
+    const detail = closeUp && geography[activeRegion];
     frame.classList.toggle('close', closeUp);
-    frame.classList.toggle('mapped', closeUp && multiple);
+    frame.classList.toggle('mapped', closeUp && (multiple || !!detail));
+    frame.classList.toggle('detailed', !!detail);
+    showDetails(detail ? activeRegion : null);
     zoom.setAttribute('aria-pressed', closeUp);
     zoom.querySelector('span').textContent = site.t(closeUp
         ? ['World map', '世界地图', '세계 지도', '世界地図']
@@ -140,13 +155,18 @@ function focusMap(zooming = false) {
     const leavingCities = Boolean(cities) && !closeUp;
     cityLayer.replaceChildren();
     cities = null;
-    if (closeUp && multiple) {
+    if (closeUp && (multiple || detail)) {
         cityLayer.setAttribute('aria-label', site.t(regions[activeRegion].name));
         cities = cityMap(cityLayer, stops, bindPreview);
         fitCities();
         return;
     }
     const region = regions[activeRegion];
+    if (!featured && geography[activeRegion]) {
+        svg.style.transform = 'none';
+        callout.replaceChildren();
+        return;
+    }
     const [x, y] = position(activeRegion, featured);
     const scale = closeUp ? (region.zoom || 4.8) : 1;
     const dx = closeUp ? 600 - scale * x : 0;
@@ -176,8 +196,24 @@ function toggleZoom() {
     rememberView();
 }
 zoom.addEventListener('click', toggleZoom);
+function nameExpand() {
+    expand.title = site.t(atlas.classList.contains('expanded')
+        ? ['Exit full screen', '退出全屏', '전체 화면 종료', '全画面を終了']
+        : ['Full screen', '全屏地图', '전체 화면', '全画面']);
+    expand.setAttribute('aria-label', expand.title);
+}
+function toggleExpanded() {
+    const on = atlas.classList.toggle('expanded');
+    expand.setAttribute('aria-pressed', on);
+    for (const el of document.querySelectorAll('header, footer, .route')) el.inert = on;
+    nameExpand();
+    if (!on) expand.focus({preventScroll: true});
+}
+expand.addEventListener('click', toggleExpanded);
 document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && closeUp) toggleZoom();
+    if (e.key !== 'Escape') return;
+    if (atlas.classList.contains('expanded')) toggleExpanded();
+    else if (closeUp) toggleZoom();
 });
 
 function albumLink(album) {
@@ -191,7 +227,7 @@ function renderRoute() {
         const selected = code === activeRegion;
         button.setAttribute('aria-pressed', selected);
         paths.get(code)?.classList.toggle('selected', selected);
-        pins.get(code).classList.toggle('selected', selected);
+        pins.get(code)?.classList.toggle('selected', selected);
     }
     if (featured?.region !== activeRegion) featured = firstAlbum(activeRegion);
     const content = document.createElement('div');
@@ -258,7 +294,8 @@ function renderRoute() {
     focusMap();
     if (list.children.length > 6) list.className = 'long-route';
     if (list.children.length) content.append(list);
-    if (!featured && !list.children.length) {
+    detail.hidden = !featured && !list.children.length && !!geography[activeRegion];
+    if (!detail.hidden && !featured && !list.children.length) {
         const pending = document.createElement('p');
         pending.textContent = t(['Photos to come.', '照片整理中。', '사진을 정리하고 있어요.', '写真を整理中です。']);
         content.append(pending);
@@ -280,6 +317,7 @@ window.addEventListener('hashchange', () => {
 });
 
 site.onLanguage(() => {
+    nameExpand();
     controls.setAttribute('aria-label', site.t(site.copy.places));
     for (const [code, button] of buttons) button.textContent = site.t(regions[code].name);
     for (const {node, name} of oceans) node.textContent = site.t(name);

@@ -47,6 +47,7 @@ const regions = {
         { name: ['Washington, D.C.', '华盛顿特区', '워싱턴 D.C.', 'ワシントンD.C.'], short: ['D.C.', '华盛顿', '워싱턴', 'ワシントン'], location: [-77.037, 38.907] },
         { name: ['Seattle', '西雅图', '시애틀', 'シアトル'], location: [-122.332, 47.606] }
     ] },
+    CA: { name: ['Canada', '加拿大', '캐나다', 'カナダ'], location: [-105, 57] },
     CN: { name: ['China', '中国', '중국', '中国'], location: [104, 37], stops: [
         { name: ['Beijing', '北京', '베이징', '北京'], location: [116.407, 39.904] },
         { name: ['Shanghai', '上海', '상하이', '上海'], location: [121.474, 31.23] },

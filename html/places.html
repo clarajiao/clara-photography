@@ -6,14 +6,16 @@
     <meta name="theme-color" content="#5c1715">
     <title>Places · Clara’s Photographs</title>
     <link rel="stylesheet" href="../css/site.css?v=2">
-    <link rel="stylesheet" href="../css/places.css">
+    <link rel="stylesheet" href="../css/places.css?v=3">
     <script defer src="../js/site.js?v=2"></script>
-    <script defer src="../data/albums.js"></script>
+    <script defer src="../data/albums.js?v=3"></script>
     <script defer src="../data/trips.js"></script>
     <script defer src="../data/world.js"></script>
     <script defer src="../js/trip-art.js"></script>
-    <script defer src="../js/city-map.js"></script>
-    <script defer src="../js/places.js"></script>
+    <script defer src="../data/geography.js"></script>
+    <script defer src="../js/geography.js"></script>
+    <script defer src="../js/city-map.js?v=3"></script>
+    <script defer src="../js/places.js?v=3"></script>
 </head>
 <body data-page="places">
     <header></header>
@@ -30,11 +32,13 @@
                             <mask id="edges">
                                 <rect width="1200" height="560" fill="url(#fade)"/>
                             </mask>
+                            <clipPath id="country-clip"><use/></clipPath>
                         </defs>
                         <rect width="1200" height="560" fill="var(--wine)"/>
                         <g class="grid" mask="url(#edges)"></g>
                         <g class="land" transform="scale(.1)"></g>
                         <image class="relief" href="../images/atlas-relief.webp" width="1200" height="560"/>
+                        <g class="geography" transform="scale(.1)" clip-path="url(#country-clip)"></g>
                         <g class="seas"></g>
                         <g class="markers"></g>
                     </svg>
@@ -50,14 +54,27 @@
                     </svg>
                     <svg class="cities" role="group"></svg>
                 </div>
-                <button class="zoom" type="button">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <circle cx="10" cy="10" r="7"/>
-                        <path d="M15 15l6 6M6.5 10h7"/>
-                        <path class="plus" d="M10 6.5v7"/>
-                    </svg>
-                    <span></span>
-                </button>
+                <div class="map-key" hidden>
+                    <button class="border-key" type="button" aria-pressed="true"></button>
+                    <button class="river-key" type="button" aria-pressed="true"></button>
+                </div>
+                <div class="map-note" hidden></div>
+                <div class="map-controls">
+                    <button class="zoom" type="button">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="10" cy="10" r="7"/>
+                            <path d="M15 15l6 6M6.5 10h7"/>
+                            <path class="plus" d="M10 6.5v7"/>
+                        </svg>
+                        <span></span>
+                    </button>
+                    <button class="expand" type="button" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/>
+                            <path d="M9 3V9H3M21 9H15V3M15 21V15H21M3 15H9V21"/>
+                        </svg>
+                    </button>
+                </div>
             </div>
             <div class="regions" role="group"></div>
         </div>

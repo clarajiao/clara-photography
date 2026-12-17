@@ -7,6 +7,56 @@ const chooseLanguage = require('./language.cjs');
 
 const file = pathToFileURL(path.resolve('html/places.html')).href;
 
+async function checkTerrain(page) {
+    await page.goto(file + '?lang=en');
+    const atlas = page.locator('.atlas');
+    const world = await page.locator('.world').boundingBox();
+    assert.ok(world.width > page.viewportSize().width * .95, 'Overview fills the page');
+    const projected = coords => page.evaluate(point => {
+        const p = new DOMPoint(...projectPlace(...point)).matrixTransform(document.querySelector('.world').getScreenCTM());
+        return [p.x, p.y];
+    }, coords);
+    const note = page.locator('.map-note');
+    for (const [code, count, point, name, river] of [
+        ['US', 51, [-100, 39], 'Kansas', 'Mississippi River'],
+        ['CA', 13, [-114, 54], 'Alberta', 'Mackenzie River'],
+        ['CN', 31, [90, 41], 'Xinjiang', 'Yangtze River']
+    ]) {
+        assert.equal(await page.locator('.geography path').count(), 0);
+        await page.mouse.click(...await projected(point));
+        assert.equal(await page.locator('.district').count(), count);
+        assert.ok((await page.locator('.borders').getAttribute('d')).length > 500);
+        assert.equal(await page.locator('#country-clip use').getAttribute('href'), '#land-' + code);
+        await page.mouse.move(...await projected(point));
+        assert.ok((await note.textContent()).endsWith(name));
+        const water = page.locator('.river[data-feature="' + river + '"] .river-hit');
+        const riverPoint = await water.evaluate(path => {
+            for (let t = 1; t < 100; t++) {
+                const p = path.getPointAtLength(path.getTotalLength() * t / 100).matrixTransform(path.getScreenCTM());
+                if (document.elementFromPoint(p.x, p.y) === path) return [p.x, p.y];
+            }
+        });
+        assert.ok(riverPoint, river + ' is on visible land');
+        await page.mouse.move(...riverPoint);
+        assert.ok((await note.textContent()).endsWith(river));
+        if (code === 'CA') {
+            assert.ok(await page.locator('.route').isHidden());
+            assert.equal(await page.locator('.markers [data-region=CA]').count(), 0);
+        }
+        await page.click('.zoom');
+    }
+    await page.click('button[data-region=US]');
+    await page.click('.expand');
+    assert.deepEqual(await atlas.boundingBox(), {x: 0, y: 0, ...page.viewportSize()});
+    await page.setViewportSize({width: 667, height: 375});
+    await page.waitForFunction(() => fittedWidth === innerWidth);
+    assert.deepEqual(await page.evaluate(checkCities, true), []);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.getAttribute('.expand', 'aria-pressed'), 'false');
+    assert.equal(await page.getAttribute('.zoom', 'aria-pressed'), 'true');
+    console.log('Full-width atlas, US, Canadian and Chinese borders, river hit testing and landscape mode OK');
+}
+
 // Check the actual SVG text boxes and projected coordinates after layout.
 function checkCities(sweep) {
     if (sweep) {
@@ -154,11 +204,26 @@ function checkCities(sweep) {
         await page.waitForURL(url => url.href.endsWith('albums.html?lang=zh#spain/madrid'));
         await page.goBack();
         assert.equal(await page.locator('.city').count(), 5);
+        await checkTerrain(page);
         const phone = await browser.newPage({ viewport: {width:375,height:780}, isMobile:true, hasTouch:true, reducedMotion:'reduce' });
         await phone.goto(file);
         await phone.tap('.zoom');
         await phone.tap('.city[href$="#san-jose/stanford"] text');
         await phone.waitForURL(url => url.href.endsWith('albums.html?lang=en#san-jose/stanford'), {timeout: 4000});
+        await phone.goto(file + '?lang=zh#zoom/CA');
+        await phone.tap('.river-key');
+        assert.equal(await phone.getAttribute('.river-key', 'aria-pressed'), 'false');
+        assert.ok(await phone.locator('.river-hit').first().isHidden());
+        const province = await phone.evaluate(() => {
+            const p = new DOMPoint(...projectPlace(-114, 54)).matrixTransform(document.querySelector('.world').getScreenCTM());
+            return [p.x, p.y];
+        });
+        await phone.touchscreen.tap(...province);
+        assert.match(await phone.textContent('.map-note'), /阿尔伯塔/);
+        await phone.tap('.river-key');
+        await phone.tap('.border-key');
+        assert.ok(await phone.locator('.borders').isHidden());
+        assert.ok(await phone.locator('.course').first().isVisible());
         assert.deepEqual(errors, []);
         console.log('Offline map, previews, zoom, touch, 7 multi-stop regions × 4 languages × 6 widths OK');
     } finally { await browser.close(); }

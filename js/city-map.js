@@ -22,6 +22,15 @@ function cityMap(layer, stops, preview) {
     });
     const halo = draw(layer, 'circle', {class: 'city-halo', r: 8});
     const xs = items.map(p => p.x), ys = items.map(p => p.y);
+    if (!items.length) {
+        return {
+            select,
+            layout(w, h, selected, [x0, y0, x1, y1]) {
+                const k = Math.min(w * .89 / (x1 - x0), h * .83 / (y1 - y0));
+                return {k, dx: w / 2 - (x0 + x1) * k / 2, dy: h * .49 - (y0 + y1) * k / 2};
+            }
+        };
+    }
     const midX = (Math.min(...xs) + Math.max(...xs)) / 2;
     const midY = (Math.min(...ys) + Math.max(...ys)) / 2;
     const spanX = Math.max(...xs) - Math.min(...xs);
@@ -41,27 +50,39 @@ function cityMap(layer, stops, preview) {
         }
     }
 
-    function layout(w, h, selected) {
+    function layout(w, h, selected, bounds) {
         const compact = w < 600;
         const pad = compact ? 9 : 18;
         const room = compact ? 18 : 40;
-        const bottom = h - (compact ? 24 : 52);
-        const top = compact ? 18 : 25;
+        const bottom = h - (w <= 700 ? 24 : 78);
+        const top = w <= 700 ? 18 : bounds ? 56 : 25;
         for (const p of items) {
             const label = compact && p.stop.short ? site.t(p.stop.short) : p.name;
             if (p.text.textContent !== label) p.text.textContent = label;
         }
         for (const p of items) p.width = p.text.getComputedTextLength();
-        const margin = group => Math.max(w * .195, pad + room + Math.max(0, ...group.map(p => p.width)));
-        const west = margin(left), east = margin(right);
+        // Routes entirely in the eastern half can share one outer label column.
+        const eastern = bounds && items.length >= 5 && Math.min(...xs) > (bounds[0] + bounds[2]) / 2;
+        const margin = group => Math.max(w * (bounds ? .135 : .195), pad + room + Math.max(0, ...group.map(p => p.width)));
+        const west = margin(eastern ? [] : left), east = margin(eastern ? items : right);
         const gapX = Math.min(...right.map(p => p.x)) - Math.max(...left.map(p => p.x));
         // On a wide itinerary with two dense coasts, use the empty inland space.
         const coasts = left.length >= 3 && right.length >= 6 && gapX > spanX * .42;
-        const wrap = coasts && compact;
+        const wrap = (coasts || eastern) && compact;
         const usable = wrap ? w * .59 : Math.max(.25 * w, w - west - east);
-        const k = Math.min(usable / spanX, h * (wrap ? .29 : .56) / spanY, w / 70);
-        const dx = (wrap ? w / 2 : (west + w - east) / 2) - midX * k;
-        const dy = h * (wrap ? .49 : .47) - midY * k;
+        let k = Math.min(usable / spanX, h * (wrap ? .29 : .56) / spanY, w / 70);
+        let dx = (wrap ? w / 2 : (west + w - east) / 2) - midX * k;
+        let dy = h * (wrap ? .49 : .47) - midY * k;
+        // Include the whole country, even if the journey only covers one coast.
+        if (bounds) {
+            const x0 = Math.min(bounds[0], ...xs), x1 = Math.max(bounds[2], ...xs);
+            const y0 = Math.min(bounds[1], ...ys), y1 = Math.max(bounds[3], ...ys);
+            const space = compact ? w * .78 : usable;
+            const height = wrap ? (eastern ? .54 : .38) : .83;
+            k = Math.min(space / (x1 - x0), h * height / (y1 - y0));
+            dx = (w + (compact ? 0 : west - east)) / 2 - (x0 + x1) * k / 2;
+            dy = h * .49 - (y0 + y1) * k / 2;
+        }
         for (const p of items) {
             p.cx = dx + p.x * k;
             p.cy = dy + p.y * k;
@@ -86,16 +107,16 @@ function cityMap(layer, stops, preview) {
                 const edge = Math.max(...group.map(p => dir * p.cx));
                 const limit = dir > 0 ? w - east : -west;
                 const end = inland ? w * .49 : dir * Math.min(limit + room, edge + w * .13);
-                const gap = Math.min(compact ? 34 : Math.max(34, w * .05), (bottom - top) / Math.max(1, group.length - 1));
+                const gap = Math.min(compact ? 34 : Math.max(34, w * .04), (bottom - top) / Math.max(1, group.length - 1));
                 spreadLabels(group, top, bottom, gap);
                 for (const p of group) {
                     if (inland) p.node.classList.add('inland');
                     placeLabel(p, dir, end, p.labelY, gap);
                 }
             }
-            column(left, -1);
-            const coast = [...right].sort((a,b) => a.stop.location[0] - b.stop.location[0]);
-            if (coasts) column(coast.splice(0, Math.floor(coast.length / 2)), -1, true);
+            if (!eastern) column(left, -1);
+            const coast = [...(eastern ? items : right)].sort((a,b) => a.stop.location[0] - b.stop.location[0]);
+            if (coasts && !bounds) column(coast.splice(0, Math.floor(coast.length / 2)), -1, true);
             column(coast, 1);
         }
         select(selected);
