@@ -10,6 +10,8 @@ const showDetails = terrainDetails(frame, svg.querySelector('.geography'));
 const atlas = frame.closest('.atlas');
 const expand = frame.querySelector('.expand');
 const annotation = frame.querySelector('.annotation');
+const local = localViews(frame, changeArea);
+let requestedArea = '';
 for (const [code, name] of Object.entries(atlasOnly)) regions[code] ??= { name };
 let cities;
 let showPreview;
@@ -89,9 +91,11 @@ for (const code of Object.keys(regions)) {
             if (!atlas.classList.contains('expanded') && scrollY > 0) window.scrollTo(0, 0);
             const showCities = stopsFor(code).length > 1 || !!geography[code];
             if (activeRegion === code) {
-                if (!closeUp && showCities) toggleZoom();
+                if (local.active && el === button) changeArea('');
+                else if (!closeUp && showCities) toggleZoom();
                 return;
             }
+            requestedArea = '';
             activeRegion = code;
             closeUp ||= showCities;
             renderRoute();
@@ -111,7 +115,8 @@ function highlight(code, enabled) {
 
 function rememberView() {
     const id = featured?.id || activeRegion;
-    try { history.replaceState(null, '', '#' + (closeUp ? 'zoom/' : '') + id); } catch { /* Local files */ }
+    const prefix = local.active && local.active !== 'detail' ? 'local/' + local.active + '/' : closeUp ? 'zoom/' : '';
+    try { history.replaceState(null, '', '#' + prefix + id); } catch { /* Local files */ }
 }
 
 function bindPreview(node, stop) {
@@ -121,28 +126,34 @@ function bindPreview(node, stop) {
 
 let fittedWidth, fittedHeight;
 function fitCities() {
-    const {width, height, left, top} = mapWindow.getBoundingClientRect();
-    const base = annotation.getBoundingClientRect();
+    const {width, height} = mapWindow.getBoundingClientRect();
+    // Measure the layout box, not the animated country transform. Rotation or
+    // fullscreen may change the viewport while a local scene is open.
+    const base = getComputedStyle(annotation);
+    const baseWidth = parseFloat(base.width), baseHeight = parseFloat(base.height);
     fittedWidth = width;
     fittedHeight = height;
     const {dx, dy, k} = cities.layout(width, height, featured, geography[activeRegion]?.bounds);
+    local.fit({dx, dy, k}, width, height);
     svg.style.setProperty('--map-unit', 1 / k);
-    svg.style.transform = 'translate(' + (dx + left - base.left) + 'px,' + (dy + top - base.top) +
-        'px) scale(' + k * 1200 / base.width + ')';
+    svg.style.transform = 'translate(' + (dx + (baseWidth-width)/2) + 'px,' + (dy + (baseHeight-height)/2) +
+        'px) scale(' + k * 1200 / baseWidth + ')';
+}
+function resizeCities() {
+    svg.classList.add('resizing');
+    fitCities();
+    requestAnimationFrame(() => svg.classList.remove('resizing'));
 }
 new ResizeObserver(([entry]) => {
     const {width, height} = entry.contentRect;
-    if (cities && (width !== fittedWidth || height !== fittedHeight)) {
-        svg.classList.add('resizing');
-        fitCities();
-        requestAnimationFrame(() => svg.classList.remove('resizing'));
-    }
+    if (cities && (width !== fittedWidth || height !== fittedHeight)) resizeCities();
 }).observe(mapWindow);
 
 function focusMap(zooming = false) {
     const stops = stopsFor(activeRegion).filter(stop => stop.location);
     const multiple = stops.length > 1;
     const detail = closeUp && geography[activeRegion];
+    local.prepare(closeUp ? activeRegion : null, stops);
     frame.classList.toggle('close', closeUp);
     frame.classList.toggle('mapped', closeUp && (multiple || !!detail));
     frame.classList.toggle('detailed', !!detail);
@@ -159,6 +170,8 @@ function focusMap(zooming = false) {
         cityLayer.setAttribute('aria-label', site.t(regions[activeRegion].name));
         cities = cityMap(cityLayer, stops, bindPreview);
         fitCities();
+        local.show(requestedArea, featured);
+        if (local.active) zoom.querySelector('span').textContent = site.t(regions[activeRegion].name);
         return;
     }
     const region = regions[activeRegion];
@@ -190,7 +203,15 @@ function focusMap(zooming = false) {
     text.textContent = label;
     callout.replaceChildren(target);
 }
+function changeArea(key) {
+    requestedArea = key;
+    local.show(key, featured);
+    zoom.querySelector('span').textContent = local.active
+        ? site.t(regions[activeRegion].name) : site.t(['World map', '世界地图', '세계 지도', '世界地図']);
+    rememberView();
+}
 function toggleZoom() {
+    if (local.active) return changeArea('');
     if (cityLayer.contains(document.activeElement)) zoom.focus({preventScroll: true});
     closeUp = !closeUp;
     focusMap(true);
@@ -205,15 +226,17 @@ function nameExpand() {
 }
 function toggleExpanded() {
     const on = atlas.classList.toggle('expanded');
+    if (cities) resizeCities();
     expand.setAttribute('aria-pressed', on);
-    for (const el of document.querySelectorAll('header, footer, .route')) el.inert = on;
+    for (const el of document.querySelectorAll('header, footer, .route, .local-credit')) el.inert = on;
     nameExpand();
     if (!on) expand.focus({preventScroll: true});
 }
 expand.addEventListener('click', toggleExpanded);
 document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
-    if (atlas.classList.contains('expanded')) toggleExpanded();
+    if (local.active) changeArea('');
+    else if (atlas.classList.contains('expanded')) toggleExpanded();
     else if (closeUp) toggleZoom();
 });
 
@@ -240,7 +263,7 @@ function renderRoute() {
     postcard.className = 'postcard';
     const links = new Map();
     let request = 0;
-    async function showAlbum(album) {
+    async function showAlbum(album, immediate) {
         const ticket = ++request;
         let img;
         if (album.trip) img = visitArt(album, album.preview);
@@ -249,7 +272,7 @@ function renderRoute() {
             img.alt = t(album.alt);
             img.src = '../images/' + album.cover;
         }
-        if (postcard.isConnected && img.decode) {
+        if (!immediate && postcard.isConnected && img.decode) {
             try { await img.decode(); } catch { return; }
             if (request !== ticket || !postcard.isConnected) return;
         }
@@ -267,12 +290,15 @@ function renderRoute() {
         }
         caption.append(t(album.page ? copy.open : copy.cover) + ' ↗');
         postcard.replaceChildren(img, caption);
-        if (cities) cities.select(album);
+        if (cities) {
+            cities.select(album);
+            local.select(album);
+        }
         else if (postcard.isConnected) focusMap();
     }
-    showPreview = stop => {
+    showPreview = (stop, immediate = false) => {
         if (stop === featured) request++;
-        else showAlbum(stop);
+        else showAlbum(stop, immediate);
     };
     const list = document.createElement('ul');
     for (const stop of stopsFor(activeRegion)) {
@@ -306,8 +332,10 @@ function renderRoute() {
 
 function readSelection() {
     const hash = location.hash.slice(1);
-    closeUp = hash.startsWith('zoom/');
-    const id = closeUp ? hash.slice(5) : hash;
+    const area = hash.match(/^local\/(bay|nc)\//);
+    requestedArea = area?.[1] || '';
+    closeUp = !!area || hash.startsWith('zoom/');
+    const id = area ? hash.slice(area[0].length) : closeUp ? hash.slice(5) : hash;
     featured = [...albums, ...visits].find(album => album.id === id);
     activeRegion = featured?.region || (Object.hasOwn(regions, id) ? id : 'US');
 }

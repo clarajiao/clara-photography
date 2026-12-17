@@ -91,6 +91,7 @@ function cityMap(layer, stops, preview) {
         for (const {node, text, pin, hit, cx, cy, box, nearest, baseline} of items) {
             node.classList.toggle('crowded', nearest < 8);
             node.classList.toggle('inland', box.inland);
+            node.style.transformOrigin = cx + 'px ' + cy + 'px';
             pin.setAttribute('cx', cx);
             pin.setAttribute('cy', cy);
             text.setAttribute('x', box.x);

@@ -54,12 +54,80 @@ async function checkTerrain(page) {
     await page.click('.expand');
     assert.deepEqual(await atlas.boundingBox(), {x: 0, y: 0, ...page.viewportSize()});
     await page.setViewportSize({width: 667, height: 375});
-    await page.waitForFunction(() => fittedWidth === innerWidth);
+    await page.waitForFunction(() => fittedWidth === innerWidth && fittedHeight === mapWindow.getBoundingClientRect().height);
     assert.deepEqual(await page.evaluate(checkCities, true), []);
     await page.keyboard.press('Escape');
     assert.equal(await page.getAttribute('.expand', 'aria-pressed'), 'false');
     assert.equal(await page.getAttribute('.zoom', 'aria-pressed'), 'true');
     console.log('Full-width atlas, US, Canadian and Chinese borders, river hit testing and landscape mode OK');
+}
+
+async function checkLocal(page, phone) {
+    await page.goto(file + '?lang=en#zoom/pitts');
+    const frame = page.locator('.map-frame');
+    const city = page.locator('.local-scene.open [aria-current]');
+    const layer = page.locator('.local-scene.open');
+    const expand = page.locator('.expand');
+    const back = page.locator('.zoom');
+    await page.locator('.local-pin[data-area=bay]').click();
+    assert.equal(await city.textContent(), 'San José');
+    assert.equal(await layer.locator('a').count(), 2);
+    await layer.locator('a[href$="/stanford"]').hover();
+    await page.waitForSelector('.local-scene.open [aria-current][href$="/stanford"]');
+    assert.equal(new URL(page.url()).hash, '#local/bay/san-jose/stanford');
+    await page.reload();
+    assert.equal(await city.textContent(), 'Stanford');
+    await chooseLanguage(page, 'zh');
+    assert.equal(await city.textContent(), '斯坦福');
+    await page.click('.local-choice[data-area=nc]');
+    assert.deepEqual((await layer.locator('a').allTextContents()).sort(), ['罗利','达勒姆','格林斯伯勒'].sort());
+    for (const key of ['river','border']) {
+        await page.click('.' + key + '-key');
+        const img = layer.locator(key === 'river' ? '.local-water' : '.local-borders');
+        assert.equal(await img.evaluate(el => getComputedStyle(el).opacity), '0');
+        await page.click('.' + key + '-key');
+        await img.evaluate(el => el.decode());
+        assert.ok(await img.evaluate(el => +getComputedStyle(el).opacity > 0 && el.naturalWidth > 1000));
+    }
+    await expand.click();
+    await page.setViewportSize({width:667, height:375});
+    await page.waitForFunction(() => fittedWidth === innerWidth && fittedHeight === mapWindow.getBoundingClientRect().height);
+    await page.keyboard.press('Escape');
+    assert.equal(await expand.getAttribute('aria-pressed'), 'true');
+    assert.equal(await layer.count(), 0);
+    assert.deepEqual(await page.evaluate(checkCities), []);
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({width:1200,height:800});
+    await page.goto(file + '?lang=en#zoom/CA');
+    const area = page.locator('.map-window');
+    const rect = await area.boundingBox();
+    const x = rect.x+rect.width*.45, y = rect.y+rect.height*.48;
+    await page.mouse.dblclick(x,y);
+    assert.ok(await frame.evaluate(el => el.classList.contains('magnified')));
+    const before = await page.locator('.country-surface').boundingBox();
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(x+135,y,{steps:5});
+    await page.mouse.up();
+    assert.ok((await page.locator('.country-surface').boundingBox()).x > before.x + 100);
+    await back.click();
+    assert.deepEqual(await page.evaluate(checkCities), []);
+    assert.equal(await back.getAttribute('aria-pressed'),'true');
+    await phone.goto(file + '?lang=ja#zoom/US');
+    await phone.tap('.local-pin[data-area=nc]');
+    await phone.tap('.local-scene.open a[href$="/durham"] span');
+    await phone.waitForURL(url => url.href.endsWith('albums.html?lang=ja#north-carolina/durham'));
+    await phone.goBack();
+    await phone.waitForSelector('#local-nc.open');
+    await phone.tap('.zoom');
+    assert.equal(await phone.locator('.city').count(), 14);
+    await phone.goto(file + '?lang=ko#zoom/CA');
+    for (const zoomed of [true,false]) {
+        await phone.touchscreen.tap(180,310);
+        await phone.touchscreen.tap(180,310);
+        assert.equal(await phone.locator('.magnified').count(), Number(zoomed));
+    }
+    console.log('Local map shortcuts, water, boundaries, language, rotation, keyboard, double click, pan and touch OK');
 }
 
 // Check the actual SVG text boxes and projected coordinates after layout.
@@ -245,6 +313,7 @@ function checkCities(sweep) {
         assert.equal(await phone.textContent('.city[aria-current] text'), '多伦多');
         await phone.tap('.city[href$="#montreal"] text');
         await phone.waitForURL(url => url.href.endsWith('albums.html?lang=zh#montreal'), {timeout: 4000});
+        await checkLocal(page, phone);
         assert.deepEqual(errors, []);
         console.log('Offline map, previews, zoom, touch, 8 multi-stop regions × 4 languages × 9 widths OK');
     } finally { await browser.close(); }
