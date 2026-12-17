@@ -22,7 +22,7 @@ function pause() {
 // Let people choose a language or read the page without an unexpected navigation.
 document.addEventListener('pointerdown', pause);
 document.addEventListener('keydown', pause);
-document.querySelector('select').addEventListener('change', pause);
+document.querySelector('.language').addEventListener('click', pause);
 bar.addEventListener('animationend', () => {
     if (!bar.classList.contains('paused')) location.replace(site.url('albums.html'));
 });

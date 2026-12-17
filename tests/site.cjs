@@ -2,9 +2,45 @@ const { chromium } = require('playwright');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const chooseLanguage = require('./language.cjs');
 const { stat } = require('node:fs/promises');
 
 const file = name => pathToFileURL(path.resolve('html', name + '.html')).href;
+async function checkLanguageMenu(page) {
+    const toggle = page.locator('.language-toggle');
+    const menu = page.getByRole('menu');
+    const focused = () => page.evaluate(() => document.activeElement.lang);
+    await page.goto(file('albums') + '?lang=en');
+    assert.equal(await page.locator('header select').count(), 0);
+    await toggle.press('Enter');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    assert.deepEqual(await menu.getByRole('menuitemradio').allTextContents(), ['English', '中文', '한국어', '日本語']);
+    assert.equal(await focused(), 'en');
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await focused(), 'ja');
+    await page.keyboard.press('Home');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await focused(), 'zh');
+    await page.keyboard.press('Enter');
+    assert.equal(await toggle.textContent(), '中文');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.ok(await toggle.evaluate(el => el === document.activeElement));
+    await toggle.click();
+    assert.equal(await menu.getByRole('menuitemradio', {checked: true}).textContent(), '中文');
+    await page.keyboard.press('Escape');
+    assert.ok(await toggle.evaluate(el => el === document.activeElement));
+    await toggle.press('ArrowDown');
+    await page.keyboard.press('Tab');
+    assert.ok(await menu.isHidden());
+    assert.ok(await page.locator('#cover-spain').evaluate(el => el === document.activeElement));
+    await toggle.click();
+    await page.mouse.click(5, 5);
+    assert.ok(await menu.isHidden());
+    await toggle.click();
+    await page.evaluate(() => scrollTo(0, 250));
+    await page.waitForSelector('header.is-hidden');
+    assert.ok(await menu.isHidden());
+}
 async function checkStickyHeader(page) {
     const initial = await page.locator('main').evaluate(el => el.offsetTop);
     for (const [y, hidden] of [[80, false], [145, true], [142, true], [134, false],
@@ -37,11 +73,16 @@ async function main() {
             if (request.failure().errorText !== 'net::ERR_ABORTED') errors.push(request.url());
         });
         await page.route(/^https?:/, route => route.abort());
+        await checkLanguageMenu(page);
         for (const name of ['landing', 'albums', 'places', 'about', '01_pitts']) {
             await page.goto(file(name));
             for (const lang of ['zh', 'ko', 'ja', 'en']) {
-                await page.selectOption('select', lang);
+                await chooseLanguage(page, lang);
                 assert.equal(await page.getAttribute('html','lang'), lang);
+                assert.ok(await page.evaluate(() => {
+                    const font = getComputedStyle(document.querySelector('.nav')).font;
+                    return [...document.querySelectorAll('.language button')].every(el => getComputedStyle(el).font === font);
+                }), name + ' language controls must match the navigation font');
                 for (const width of [320, 390, 680, 681, 768, 780, 781, 820, 1140, 1440]) {
                     await page.setViewportSize({width, height: 800});
                     const sizes = await page.evaluate(() => [
@@ -72,10 +113,10 @@ async function main() {
             for (const id of ['dark_blue', 'orange', 'light_pink', 'light_blue']) document.getElementById(id).click();
         });
         await page.waitForSelector('.spring[data-color=light_blue]');
-        await page.selectOption('select', 'ja');
+        await chooseLanguage(page, 'ja');
         assert.equal(await page.getAttribute('.spring .journal p', 'lang'), 'zh');
         await page.evaluate(() => { entries.light_blue.translations = { ko: '봄꽃' }; });
-        await page.selectOption('select', 'ko');
+        await chooseLanguage(page, 'ko');
         assert.equal(await page.textContent('.spring .journal p'), '봄꽃');
         await page.click('.spring .edition');
         assert.equal(await page.textContent('.spring .journal p'), contents.light_blue.original[0].text);
@@ -109,6 +150,25 @@ async function main() {
         const phone = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 800 } });
         phone.setDefaultTimeout(3000);
         await phone.goto(file('albums'));
+        await phone.tap('.language-toggle');
+        await phone.getByRole('menu').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+        const panel = await phone.getByRole('menu').boundingBox();
+        assert.ok(panel.x >= 0 && panel.x + panel.width <= 375 && panel.y >= 87);
+        await phone.tap('.language-toggle');
+        await phone.evaluate(() => scrollTo(0, 750));
+        await phone.waitForSelector('header.is-hidden');
+        await phone.evaluate(() => scrollTo(0, 690));
+        await phone.waitForFunction(() => document.querySelector('header').getBoundingClientRect().top === 0);
+        const button = await phone.locator('.language-toggle').boundingBox();
+        await phone.touchscreen.tap(button.x + 15, button.y + 20);
+        await phone.getByRole('menu').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+        assert.equal(await phone.evaluate(() => scrollY), 690, 'Opening the menu should not scroll the album');
+        // Tap actual screen coordinates so Playwright won't scroll the sticky header into view.
+        const japanese = await phone.locator('.language-menu [lang=ja]').boundingBox();
+        await phone.touchscreen.tap(japanese.x + 25, japanese.y + 20);
+        assert.equal(await phone.getAttribute('html', 'lang'), 'ja');
+        assert.ok(await phone.getByRole('menu').isHidden());
+        await phone.evaluate(() => scrollTo(0, 0));
         await checkStickyHeader(phone);
         await phone.goto(file('places'));
         await phone.tap('button[data-region=CN]');

@@ -3,6 +3,7 @@ const { chromium } = require('playwright');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const chooseLanguage = require('./language.cjs');
 
 const file = pathToFileURL(path.resolve('html/places.html')).href;
 
@@ -10,10 +11,9 @@ const file = pathToFileURL(path.resolve('html/places.html')).href;
 function checkCities(sweep) {
     if (sweep) {
         const issues = [];
-        const picker = document.querySelector('select');
         for (const lang of ['en','zh','ja','ko']) {
-            picker.value = lang;
-            picker.dispatchEvent(new Event('change'));
+            document.querySelector('.language-toggle').click();
+            document.querySelector('.language-menu button[lang=' + lang + ']').click();
             for (const code of ['US','CN','IT','ES','PT','GR','JP']) {
                 document.querySelector('button[data-region=' + code + ']').click();
                 for (const issue of checkCities()) issues.push([lang, code, issue]);
@@ -123,7 +123,7 @@ function checkCities(sweep) {
         assert.ok(await aligned(), 'Single destination remains centered on a phone');
         await zoom.click();
         for (const lang of ['zh', 'ja', 'ko', 'en']) {
-            await page.selectOption('select', lang);
+            await chooseLanguage(page, lang);
             for (const code of ['FR','US','CN','IT','ES','PT','TW']) {
                 await region(code);
                 if (await zoom.getAttribute('aria-pressed') === 'true') await zoom.click();
@@ -135,12 +135,21 @@ function checkCities(sweep) {
         await region('US');
         for (const width of [320, 375, 600, 861, 1173, 1440]) {
             await page.setViewportSize({ width, height: 800 });
+            // Reselecting the active language no longer redraws the map. Wait for its ResizeObserver.
+            await page.waitForFunction(() => fittedWidth === document.querySelector('.map-window').getBoundingClientRect().width);
             const findings = await page.evaluate(checkCities, true);
             assert.deepEqual(findings, [], width + 'px ' + JSON.stringify(findings));
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
         }
         await page.goto(file + '?lang=zh#zoom/spain/granada');
         assert.equal(await current.textContent(), '格拉纳达');
+        await page.click('.language-toggle');
+        await page.keyboard.press('Escape');
+        assert.equal(await zoom.getAttribute('aria-pressed'), 'true');
+        await chooseLanguage(page, 'en');
+        assert.equal(await current.textContent(), 'Granada');
+        assert.equal(new URL(page.url()).hash, '#zoom/spain/granada');
+        await chooseLanguage(page, 'zh');
         await page.locator('.city[href$="#spain/madrid"] text').click();
         await page.waitForURL(url => url.href.endsWith('albums.html?lang=zh#spain/madrid'));
         await page.goBack();

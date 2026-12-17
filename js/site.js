@@ -45,8 +45,10 @@ const site = (() => {
         document.documentElement.lang = lang;
         document.querySelectorAll('[data-copy]').forEach(el => el.textContent = t(copy[el.dataset.copy]));
         document.querySelectorAll('[data-link]').forEach(el => el.href = url(el.dataset.link));
-        picker.value = lang;
-        picker.setAttribute('aria-label', t(copy.language));
+        toggle.textContent = languages[lang];
+        toggle.setAttribute('aria-label', t(copy.language) + ' · ' + languages[lang]);
+        menu.setAttribute('aria-label', t(copy.language));
+        choices.forEach(item => item.setAttribute('aria-checked', item.lang === lang));
         document.title = t(copy[page] || copy.albums) + ' · Clara’s Photographs';
         listeners.forEach(fn => fn());
     }
@@ -56,8 +58,14 @@ const site = (() => {
         <nav class="menu">
             ${['albums','places','about'].map(name => `<a class="nav" data-link="${name}.html"
                 data-copy="${name}" ${(page === name || (page === 'journal' && name === 'albums')) ? 'aria-current="page"' : ''}></a>`).join('')}
-            <label class="language"><select>${Object.entries(languages).map(([code, label]) =>
-                `<option lang="${code}" value="${code}">${label}</option>`).join('')}</select></label>
+            <div class="language">
+                <button type="button" class="language-toggle" aria-haspopup="menu"
+                    aria-expanded="false" aria-controls="language-menu"></button>
+                <div class="language-menu" id="language-menu" role="menu" hidden>
+                    ${Object.entries(languages).map(([code, label]) =>
+                        `<button type="button" role="menuitemradio" lang="${code}" tabindex="-1">${label}</button>`).join('')}
+                </div>
+            </div>
         </nav>`;
     const footer = document.querySelector('footer');
     footer.innerHTML = `
@@ -70,9 +78,55 @@ const site = (() => {
             <a href="https://www.instagram.com/claudia_de_stuart/" target="_blank" rel="noopener">Instagram</a>
             <a href="mailto:kjiao@andrew.cmu.edu" data-copy="email"></a>
         </div>`;
-    const picker = header.querySelector('select');
-    picker.addEventListener('change', () => {
-        lang = picker.value;
+    const picker = header.querySelector('.language');
+    const toggle = picker.querySelector('.language-toggle');
+    const menu = picker.querySelector('.language-menu');
+    const choices = [...menu.querySelectorAll('button')];
+    function openMenu(item) {
+        menu.hidden = false;
+        toggle.setAttribute('aria-expanded', 'true');
+        // Focusing a sticky element can scroll the album underneath the menu.
+        item.focus({ preventScroll: true });
+        if (menu.scrollHeight > menu.clientHeight) {
+            menu.scrollTop = item.offsetTop - (menu.clientHeight - item.offsetHeight) / 2;
+        }
+    }
+    function closeMenu(restoreFocus = false) {
+        menu.hidden = true;
+        toggle.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) toggle.focus({ preventScroll: true });
+    }
+    toggle.addEventListener('click', () => {
+        if (menu.hidden) openMenu(choices.find(item => item.lang === lang));
+        else closeMenu(true);
+    });
+    picker.addEventListener('keydown', e => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            const step = e.key === 'ArrowDown' ? 1 : -1;
+            const index = menu.hidden ? (step === 1 ? 0 : -1) : choices.indexOf(e.target) + step;
+            openMenu(choices.at(index % choices.length));
+        } else if (!menu.hidden && (e.key === 'Home' || e.key === 'End')) {
+            e.preventDefault();
+            openMenu(choices.at(e.key === 'Home' ? 0 : -1));
+        } else if (!menu.hidden && e.key === 'Escape') {
+            e.stopPropagation(); // Leave the map at its current zoom.
+            closeMenu(true);
+        } else if (!menu.hidden && e.key === 'Tab') {
+            closeMenu(true);
+        }
+    });
+    function dismissOutside(e) {
+        if (!menu.hidden && !picker.contains(e.target)) closeMenu();
+    }
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('focusin', dismissOutside);
+    menu.addEventListener('click', e => {
+        const item = e.target.closest('button');
+        if (!item) return;
+        closeMenu(true);
+        if (lang === item.lang) return;
+        lang = item.lang;
         try { localStorage.setItem(key, lang); } catch { /* Links carry the language too. */ }
         try {
             const here = new URL(location.href);
@@ -102,6 +156,7 @@ const site = (() => {
             edge = Math.min(edge, y);
             if (y >= hideAfter && y - edge >= downDistance) {
                 edge = y;
+                if (!menu.hidden) closeMenu();
                 header.classList.add('is-hidden');
             }
         }
@@ -177,7 +232,7 @@ const site = (() => {
         }, { passive: true });
         document.addEventListener('pointerover', e => {
             if (!media.matches) return;
-            halo.classList.toggle('large', !!e.target.closest('button, a, figure[tabindex], [data-region], select'));
+            halo.classList.toggle('large', !!e.target.closest('button, a, figure[tabindex], [data-region]'));
             const dark = page === 'journal' && !!e.target.closest('main');
             halo.classList.toggle('dark', dark);
             dot.classList.toggle('dark', dark);

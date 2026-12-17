@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const chooseLanguage = require('./language.cjs');
 const { chromium } = require('playwright');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
@@ -32,7 +33,7 @@ async function checkAlbumWall(page) {
     for (const width of [320, 390, 700, 701, 820, 1001, 1173, 1440]) {
         await page.setViewportSize({width, height: 800});
         for (const lang of ['en','zh','ko','ja']) {
-            await page.selectOption('select', lang);
+            await chooseLanguage(page, lang);
             const layout = await page.evaluate(() => {
                 const items = [...document.querySelectorAll('blockquote, .album')];
                 const boxes = items.map(n => n.getBoundingClientRect());
@@ -54,7 +55,7 @@ async function checkAlbumWall(page) {
         }
     }
     await page.setViewportSize({width:1280, height:830});
-    await page.selectOption('select','zh');
+    await chooseLanguage(page, 'zh');
     for (const [index, id] of tripIds.entries()) {
         const cover = page.locator('#' + id);
         const src = await cover.locator('img').getAttribute('src');
@@ -135,7 +136,7 @@ async function main() {
         for (const width of [320, 390, 820, 861, 1280]) {
             await page.setViewportSize({width,height:820});
             for (const lang of ['en','zh','ko','ja']) {
-                await page.selectOption('select', lang);
+                await chooseLanguage(page, lang);
                 const results = await page.evaluate(() => {
                     const failed = [];
                     for (const trip of trips) {
@@ -159,7 +160,7 @@ async function main() {
         await page.keyboard.press('ArrowRight');
         assert.match(await page.getAttribute('dialog img','src'), /lisbon-arch/);
         await page.keyboard.press('Escape');
-        await page.selectOption('select','ko');
+        await chooseLanguage(page, 'ko');
         assert.equal(await page.textContent('.caption'), photos.find(p => p.file.includes('lisbon-arch')).caption[2]);
         await page.click('.stops a[href="#portugal/porto"]');
         await page.click('.locate[href$="#portugal/porto"]');

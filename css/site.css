@@ -16,7 +16,7 @@ body, h1, h2, p, figure, blockquote { margin: 0; }
 body { min-height: 100svh; display: flex; flex-direction: column; }
 main { flex: 1; }
 a { text-decoration: none; color: inherit; }
-button, select { padding: 0; color: inherit; background: transparent; border: 0; font: inherit; cursor: pointer; }
+button { padding: 0; color: inherit; background: transparent; border: 0; font: inherit; cursor: pointer; }
 :focus-visible { outline: solid 2px currentColor; outline-offset: 5px; }
 img { max-width: 100%; display: block; }
 header, footer {
@@ -48,14 +48,42 @@ header:focus-within:not(.is-hidden) { transition: none; }
 .nav { text-transform: uppercase; white-space: nowrap; }
 .nav, .external-links a { opacity: .72; transition: opacity .18s; display: inline-flex; align-items: center; min-height: 44px; }
 .nav:hover, .nav[aria-current], .external-links a:hover, a:focus-visible { opacity: 1; }
-.language { position: relative; padding-left: clamp(12px, 1.4vw, 24px); border-left: 1px solid #ffffff55; }
-.language select { appearance: none; min-height: 2rem; padding: .25rem 1.05rem .25rem 0; font-weight: 400; }
-.language option { color: var(--wine); background: white; }
-.language::after {
-    content: ''; position: absolute; right: 2px; top: calc(50% - 5px);
-    width: 6px; height: 6px; transform: rotate(45deg); pointer-events: none;
-    border: solid currentColor; border-width: 0 1px 1px 0;
+.language { display: flex; align-items: center; gap: clamp(12px, 1.4vw, 24px); }
+.language::before { content: ''; height: 2rem; border-left: 1px solid #ffffff55; }
+.language-toggle, .language-menu button {
+    display: flex; align-items: center; justify-content: space-between;
+    min-height: 44px; gap: .65em;
 }
+.language-toggle { min-width: 5em; padding-right: 2px; }
+.language-toggle::after {
+    content: ''; width: .44em; height: .44em;
+    border: solid currentColor; border-width: 0 1px 1px 0;
+    transform: translateY(-20%) rotate(45deg); transition: transform .2s;
+}
+.language-toggle[aria-expanded=true]::after { transform: translateY(20%) rotate(225deg); }
+/* Anchor the panel to the header rule, outside the navigation's flex layout. */
+.language-menu {
+    position: absolute; right: var(--gutter); top: 100%;
+    width: 10rem; max-height: calc(100dvh - var(--header-height) - .5rem); overflow-y: auto;
+    background: var(--wine); border: 1px solid #ffede54d; border-top-color: #ffebcf;
+    box-shadow: 0 12px 24px #24040240;
+    animation: language-in .18s ease-out;
+}
+@keyframes language-in { from { opacity: 0; transform: translateY(-5px); } }
+.language-menu button {
+    position: relative; width: 100%; min-height: 2.875rem; padding: 0 1.15rem;
+    color: #fffc; transition: color .16s, background-color .16s;
+}
+.language-menu button + button::before {
+    content: ''; position: absolute; inset: 0 1.15rem auto; border-top: 1px solid #ffede52b;
+}
+.language-menu [aria-checked=true] { color: #ffebcf; }
+.language-menu [aria-checked=true]::after {
+    content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+    outline: 1px solid #ffebcf99; outline-offset: 3px;
+}
+.language-menu button:is(:hover, :focus-visible) { color: #fffaf6; background: #fffaf612; }
+.language-menu button:focus-visible { outline: 1px solid #ffebcf; outline-offset: -3px; }
 footer { min-height: var(--footer-height); border-top: 1px solid #ffffff6b; padding-block: 1rem; }
 .texts { font-size: clamp(1.125rem, 2.2vw, 2.125rem); line-height: 1.22; color: #fffc; }
 .texts span { display: block; }
@@ -70,9 +98,10 @@ footer { min-height: var(--footer-height); border-top: 1px solid #ffffff6b; padd
 .cursor-dot-outline.large { scale: 1.4; }
 .dark { background: var(--wine); }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-    .custom-cursor, .custom-cursor *:not(select,option) { cursor: none; }
+    .custom-cursor, .custom-cursor * { cursor: none; }
     .custom-cursor .cursor-dot { opacity: 1; }
     .custom-cursor .cursor-dot-outline { opacity: .34; }
+    .custom-cursor:has(.language:hover) .cursor-dot-outline { scale: .7; opacity: .22; }
 }
 .bubbles { position: relative; container-type: inline-size; }
 .bubble {
