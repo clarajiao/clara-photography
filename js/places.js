@@ -1,0 +1,287 @@
+const svg = document.querySelector('.world');
+const frame = document.querySelector('.map-frame');
+const zoom = frame.querySelector('.zoom');
+const controls = document.querySelector('.regions');
+const detail = document.querySelector('.route');
+const callout = document.querySelector('.callout');
+const mapWindow = frame.querySelector('.map-window');
+const cityLayer = frame.querySelector('.cities');
+let cities;
+let showPreview;
+const buttons = new Map();
+const paths = new Map();
+const pins = new Map();
+let activeRegion = 'US';
+let closeUp = false;
+let featured;
+
+function draw(parent, tag, attrs) {
+    const node = document.createElementNS(svg.namespaceURI, tag);
+    for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+    parent.append(node);
+    return node;
+}
+
+// Project the reference lines and photographs with the same function as the coast.
+const grid = svg.querySelector('.grid');
+function meridian(start, end, point) {
+    const line = [];
+    for (let degrees = start; degrees <= end; degrees += 2) {
+        line.push(projectPlace(...point(degrees)).map(n => n.toFixed(1)).join(','));
+    }
+    draw(grid, 'polyline', {points: line.join(' ')});
+}
+for (let lon = -180; lon <= 180; lon += 20) meridian(-60, 90, lat => [lon, lat]);
+for (let lat = -60; lat <= 80; lat += 20) meridian(-180, 180, lon => [lon, lat]);
+
+const land = svg.querySelector('.land');
+for (const [code, d] of Object.entries(worldShapes)) {
+    if (!d) continue;
+    const path = draw(land, 'path', {d, 'fill-rule': 'evenodd'});
+    if (regions[code]) {
+        path.dataset.region = code;
+        paths.set(code, path);
+    }
+}
+draw(land, 'path', {class: 'lakes', d: lakeShapes});
+const oceans = [
+    [176, 303, ['Pacific Ocean', '太平洋', '태평양', '太平洋']],
+    [552, 416, ['Atlantic Ocean', '大西洋', '대서양', '大西洋']],
+    [848, 413, ['Indian Ocean', '印度洋', '인도양', 'インド洋']]
+].map(([x, y, name]) => ({ name, node: draw(svg.querySelector('.seas'), 'text', {x, y}) }));
+
+function groupFor(code) {
+    return [...albums, ...visits].filter(a => a.region === code);
+}
+function stopsFor(code) {
+    return [...groupFor(code), ...(regions[code].stops || [])];
+}
+function firstAlbum(code) {
+    const group = groupFor(code);
+    return group.find(a => a.page && a.cover) || group[0];
+}
+function position(code, album) {
+    return projectPlace(...(album?.location || regions[code].location));
+}
+
+const markers = svg.querySelector('.markers');
+for (const code of Object.keys(regions)) {
+    const [cx, cy] = position(code, firstAlbum(code));
+    const pin = draw(markers, 'circle', {cx, cy, r: 5, 'data-region': code});
+    pins.set(code, pin);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.region = code;
+    button.setAttribute('aria-controls', 'route');
+    controls.append(button);
+    buttons.set(code, button);
+    for (const el of [button, pin, paths.get(code)].filter(Boolean)) {
+        el.addEventListener('click', () => {
+            const showCities = stopsFor(code).length > 1;
+            if (activeRegion === code) {
+                if (!closeUp && showCities) toggleZoom();
+                return;
+            }
+            activeRegion = code;
+            closeUp ||= showCities;
+            renderRoute();
+            rememberView();
+        });
+        el.addEventListener('pointerenter', () => highlight(code, true));
+        el.addEventListener('pointerleave', () => highlight(code, false));
+        el.addEventListener('focus', () => highlight(code, true));
+        el.addEventListener('blur', () => highlight(code, false));
+    }
+}
+
+function highlight(code, enabled) {
+    paths.get(code)?.classList.toggle('preview', enabled);
+    buttons.get(code).classList.toggle('preview', enabled);
+}
+
+function rememberView() {
+    const id = featured?.id || activeRegion;
+    try { history.replaceState(null, '', '#' + (closeUp ? 'zoom/' : '') + id); } catch { /* Local files */ }
+}
+
+function bindPreview(node, stop) {
+    node.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showPreview(stop); });
+    node.addEventListener('focus', () => showPreview(stop));
+}
+
+let fittedWidth, fittedHeight;
+function fitCities() {
+    const {width, height} = mapWindow.getBoundingClientRect();
+    fittedWidth = width;
+    fittedHeight = height;
+    const {dx, dy, k} = cities.layout(width, height, featured);
+    svg.style.setProperty('--map-unit', 1 / k);
+    svg.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + k * 1200 / width + ')';
+}
+new ResizeObserver(([entry]) => {
+    const {width, height} = entry.contentRect;
+    if (cities && (width !== fittedWidth || height !== fittedHeight)) {
+        svg.classList.add('resizing');
+        fitCities();
+        requestAnimationFrame(() => svg.classList.remove('resizing'));
+    }
+}).observe(mapWindow);
+
+function focusMap(zooming = false) {
+    const stops = stopsFor(activeRegion).filter(stop => stop.location);
+    const multiple = stops.length > 1;
+    frame.classList.toggle('close', closeUp);
+    frame.classList.toggle('mapped', closeUp && multiple);
+    zoom.setAttribute('aria-pressed', closeUp);
+    zoom.querySelector('span').textContent = site.t(closeUp
+        ? ['World map', '世界地图', '세계 지도', '世界地図']
+        : multiple ? ['View cities', '查看城市', '도시 보기', '都市を表示']
+        : ['Zoom in', '放大地图', '확대', '拡大する']);
+    const leavingCities = Boolean(cities) && !closeUp;
+    cityLayer.replaceChildren();
+    cities = null;
+    if (closeUp && multiple) {
+        cityLayer.setAttribute('aria-label', site.t(regions[activeRegion].name));
+        cities = cityMap(cityLayer, stops, bindPreview);
+        fitCities();
+        return;
+    }
+    const region = regions[activeRegion];
+    const [x, y] = position(activeRegion, featured);
+    const scale = closeUp ? (region.zoom || 4.8) : 1;
+    const dx = closeUp ? 600 - scale * x : 0;
+    const dy = closeUp ? 280 - scale * y : 0;
+    svg.style.transform = 'translate(' + (dx / 12) + '%, ' + (dy / 5.6) + '%) scale(' + scale + ')';
+    const label = site.t(featured?.place || featured?.name || region.name);
+    // In the overview tuck the name into open water, away from the European pins.
+    const left = !closeUp && (['ES', 'PT', 'FR'].includes(activeRegion) || x > 990);
+    const dir = left ? -1 : 1;
+    const end = closeUp ? 55 : ({ FR: -12, US: 70, CN: 40, ES: 80, TW: 22 }[activeRegion] ?? 55);
+    const arm = closeUp ? 44 : ({ CN: 27, US: 26, ES: 65, FR: 45 }[activeRegion] ?? 42);
+    callout.classList.toggle('tracking', zooming && !leavingCities);
+    callout.style.transform = 'translate(' + (x * scale + dx) + 'px,' + (y * scale + dy) + 'px)';
+    const target = document.createElementNS(svg.namespaceURI, 'g');
+    if (leavingCities || (closeUp && !zooming)) target.classList.add('wait-for-map');
+    draw(target, 'path', {d: 'M0,0 l' + (dir * arm) + ',' + end + 'h' + (dir * 20)});
+    draw(target, 'circle', {class: 'halo', r: 14});
+    draw(target, 'circle', {class: 'center', r: 5});
+    const text = draw(target, 'text', {x: dir * (arm + 30), y: end + 6, 'text-anchor': left ? 'end' : 'start'});
+    text.textContent = label;
+    callout.replaceChildren(target);
+}
+function toggleZoom() {
+    if (cityLayer.contains(document.activeElement)) zoom.focus({preventScroll: true});
+    closeUp = !closeUp;
+    focusMap(true);
+    rememberView();
+}
+zoom.addEventListener('click', toggleZoom);
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && closeUp) toggleZoom();
+});
+
+function albumLink(album) {
+    return site.url(album.page || 'albums.html#' + album.id);
+}
+
+function renderRoute() {
+    const { t, copy } = site;
+    const region = regions[activeRegion];
+    for (const [code, button] of buttons) {
+        const selected = code === activeRegion;
+        button.setAttribute('aria-pressed', selected);
+        paths.get(code)?.classList.toggle('selected', selected);
+        pins.get(code).classList.toggle('selected', selected);
+    }
+    if (featured?.region !== activeRegion) featured = firstAlbum(activeRegion);
+    const content = document.createElement('div');
+    content.className = 'route-content';
+    const title = document.createElement('h1');
+    title.textContent = t(region.name);
+    content.append(title);
+    const postcard = document.createElement('a');
+    postcard.className = 'postcard';
+    const links = new Map();
+    let request = 0;
+    async function showAlbum(album) {
+        const ticket = ++request;
+        let img;
+        if (album.trip) img = visitArt(album, album.preview);
+        else {
+            img = new Image();
+            img.alt = t(album.alt);
+            img.src = '../images/' + album.cover;
+        }
+        if (postcard.isConnected && img.decode) {
+            try { await img.decode(); } catch { return; }
+            if (request !== ticket || !postcard.isConnected) return;
+        }
+        featured = album;
+        for (const [entry, link] of links) {
+            if (entry === album) link.setAttribute('aria-current', 'location');
+            else link.removeAttribute('aria-current');
+        }
+        postcard.href = albumLink(album);
+        const caption = document.createElement('span');
+        if (album.trip) {
+            const date = document.createElement('small');
+            date.textContent = visitDate(album.trip);
+            caption.append(date);
+        }
+        caption.append(t(album.page ? copy.open : copy.cover) + ' ↗');
+        postcard.replaceChildren(img, caption);
+        if (cities) cities.select(album);
+        else if (postcard.isConnected) focusMap();
+    }
+    showPreview = stop => {
+        if (stop === featured) request++;
+        else showAlbum(stop);
+    };
+    const list = document.createElement('ul');
+    for (const stop of stopsFor(activeRegion)) {
+        const row = document.createElement('li');
+        const label = document.createElement(stop.id ? 'a' : 'span');
+        label.textContent = t(stop.place || stop.name);
+        if (stop.id) {
+            links.set(stop, label);
+            label.href = albumLink(stop);
+            label.title = t(stop.page ? copy.open : copy.cover);
+            bindPreview(label, stop);
+        }
+        row.append(label);
+        list.append(row);
+    }
+    if (featured) {
+        showAlbum(featured);
+        content.append(postcard);
+    }
+    focusMap();
+    if (list.children.length > 6) list.className = 'long-route';
+    if (list.children.length) content.append(list);
+    if (!featured && !list.children.length) {
+        const pending = document.createElement('p');
+        pending.textContent = t(['Photos to come.', '照片整理中。', '사진을 정리하고 있어요.', '写真を整理中です。']);
+        content.append(pending);
+    }
+    detail.replaceChildren(content);
+}
+
+function readSelection() {
+    const hash = location.hash.slice(1);
+    closeUp = hash.startsWith('zoom/');
+    const id = closeUp ? hash.slice(5) : hash;
+    featured = [...albums, ...visits].find(album => album.id === id);
+    activeRegion = featured?.region || (Object.hasOwn(regions, id) ? id : 'US');
+}
+readSelection();
+window.addEventListener('hashchange', () => {
+    readSelection();
+    renderRoute();
+});
+
+site.onLanguage(() => {
+    controls.setAttribute('aria-label', site.t(site.copy.places));
+    for (const [code, button] of buttons) button.textContent = site.t(regions[code].name);
+    for (const {node, name} of oceans) node.textContent = site.t(name);
+    renderRoute();
+});

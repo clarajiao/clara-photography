@@ -1,0 +1,156 @@
+// From the site root, with Playwright and Chrome: node tests/places.cjs
+const { chromium } = require('playwright');
+const { pathToFileURL } = require('node:url');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+
+const file = pathToFileURL(path.resolve('html/places.html')).href;
+
+// Check the actual SVG text boxes and projected coordinates after layout.
+function checkCities(sweep) {
+    if (sweep) {
+        const issues = [];
+        const picker = document.querySelector('select');
+        for (const lang of ['en','zh','ja','ko']) {
+            picker.value = lang;
+            picker.dispatchEvent(new Event('change'));
+            for (const code of ['US','CN','IT','ES','PT','GR','JP']) {
+                document.querySelector('button[data-region=' + code + ']').click();
+                for (const issue of checkCities()) issues.push([lang, code, issue]);
+            }
+        }
+        return issues;
+    }
+    const map = document.querySelector('.map-window').getBoundingClientRect();
+    const matrix = document.querySelector('.world').getScreenCTM();
+    const zoom = document.querySelector('.zoom').getBoundingClientRect();
+    const stops = [...document.querySelectorAll('.route li > *')];
+    const items = [...document.querySelectorAll('.city')];
+    const errors = [];
+    const overlap = (a,b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    if (!items.length || items.length !== stops.length) errors.push('Missing places');
+    const boxes = [];
+    for (const [i, item] of items.entries()) {
+        const text = item.querySelector('text');
+        const label = text.textContent;
+        const bounds = text.getBoundingClientRect();
+        if (bounds.width < 1 || bounds.left < map.left || bounds.right > map.right ||
+            bounds.top < map.top || bounds.bottom > map.bottom) errors.push(label + ' outside map');
+        if (overlap(bounds, zoom)) errors.push(label + ' under zoom');
+        for (const [prev, name] of boxes) if (overlap(bounds, prev)) errors.push(name + ' overlaps ' + label);
+        boxes.push([bounds, label]);
+        if (item.getAttribute('href') !== stops[i].getAttribute('href')) errors.push('Wrong album for ' + label);
+        const stop = stopsFor(activeRegion)[i];
+        const point = new DOMPoint(...projectPlace(...stop.location)).matrixTransform(matrix);
+        const dot = item.querySelector('circle').getBoundingClientRect();
+        if (Math.hypot(dot.x + dot.width/2 - point.x, dot.y + dot.height/2 - point.y) > 1) {
+            errors.push(label + ' not aligned to terrain');
+        }
+        if (dot.x < map.left || dot.right > map.right || dot.y < map.top || dot.bottom > map.bottom) {
+            errors.push(label + ' pin outside map');
+        }
+    }
+    return errors;
+}
+
+(async () => {
+    const browser = await chromium.launch({ channel: 'chrome' });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+        const errors = [];
+        page.on('pageerror', e => errors.push(e.message));
+        page.setDefaultTimeout(4000);
+        await page.route(/^https?:/, r => r.abort());
+        await page.goto(file);
+        const us = page.locator('path[data-region="US"]');
+        const region = code => page.locator('button[data-region="' + code + '"]').click();
+        const zoom = page.locator('button.zoom');
+        const settle = () => page.locator('.world').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+        assert.equal(await us.count(), 1);
+        const pin = page.locator('.callout text');
+        assert.equal(await pin.textContent(), 'Pittsburgh');
+        await page.locator('.route li a').nth(1).hover();
+        await page.waitForFunction(() => document.querySelector('.callout text').textContent === 'New York City');
+        assert.ok((await page.locator('.postcard').getAttribute('href')).endsWith('#nyc'));
+
+        // Select a new country by clicking the actual US mainland in the overview.
+        await region('FR');
+        const point = await us.evaluate(path => {
+            const p = new DOMPoint(...projectPlace(-98, 39)).matrixTransform(path.ownerSVGElement.getScreenCTM());
+            return { x: p.x, y: p.y };
+        });
+        await page.mouse.click(point.x, point.y);
+        await page.mouse.move(10, 10);
+        assert.equal(await us.evaluate(el => el.classList.contains('selected')), true);
+        await settle();
+        assert.equal(await page.locator('.city text').count(), 14);
+        assert.equal(await page.locator('g.city').count(), 2);
+        assert.deepEqual(await page.evaluate(checkCities), []);
+        const transform = () => page.locator('.world').evaluate(el => el.style.transform);
+        const before = await transform();
+        const current = page.locator('.city[aria-current] text');
+        const nyc = page.locator('.city[href$="#nyc"]');
+        await nyc.locator('text').hover();
+        await page.waitForSelector('.postcard[href$="#nyc"]');
+        assert.equal(await current.textContent(), 'New York City');
+        await page.locator('.route li a[href$="#san-jose"]').hover();
+        await page.waitForSelector('.city[aria-current][href$="#san-jose"]');
+        assert.equal(await transform(), before, 'Changing previews must not move the map');
+        await nyc.focus();
+        await page.waitForSelector('.city[aria-current][href$="#nyc"]');
+        await page.keyboard.press('Escape');
+        assert.equal(await zoom.getAttribute('aria-pressed'), 'false');
+        assert.ok(await zoom.evaluate(el => document.activeElement === el));
+        await zoom.click();
+        await settle();
+        const top = async () => (await page.locator('.map-window').boundingBox()).y;
+        const usTop = await top();
+        await region('CN');
+        assert.equal(await top(), usTop, 'Switching regions should not move the atlas');
+        await settle();
+        assert.ok(await page.locator('.world').evaluate(el => el.getBoundingClientRect().width > 2 * el.clientWidth));
+        assert.deepEqual(await page.evaluate(checkCities), []);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await region('FR');
+        const aligned = () => page.evaluate(() => {
+            const dot = document.querySelector('.center').getBoundingClientRect();
+            const bounds = document.querySelector('.map-window').getBoundingClientRect();
+            return Math.abs(dot.x + dot.width/2 - (bounds.x + bounds.width/2)) < 1
+                && Math.abs(dot.y + dot.height/2 - (bounds.y + bounds.height/2)) < 1;
+        });
+        assert.ok(await aligned(), 'Zoom centers a single destination');
+        await page.setViewportSize({ width: 375, height: 760 });
+        assert.ok(await aligned(), 'Single destination remains centered on a phone');
+        await zoom.click();
+        for (const lang of ['zh', 'ja', 'ko', 'en']) {
+            await page.selectOption('select', lang);
+            for (const code of ['FR','US','CN','IT','ES','PT','TW']) {
+                await region(code);
+                if (await zoom.getAttribute('aria-pressed') === 'true') await zoom.click();
+                const label = await pin.boundingBox();
+                const bounds = await page.locator('.map-window').boundingBox();
+                assert.ok(label.x >= bounds.x && label.x + label.width <= bounds.x + bounds.width, lang + ' ' + code + ' overview label');
+            }
+        }
+        await region('US');
+        for (const width of [320, 375, 600, 861, 1173, 1440]) {
+            await page.setViewportSize({ width, height: 800 });
+            const findings = await page.evaluate(checkCities, true);
+            assert.deepEqual(findings, [], width + 'px ' + JSON.stringify(findings));
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        }
+        await page.goto(file + '?lang=zh#zoom/spain/granada');
+        assert.equal(await current.textContent(), '格拉纳达');
+        await page.locator('.city[href$="#spain/madrid"] text').click();
+        await page.waitForURL(url => url.href.endsWith('albums.html?lang=zh#spain/madrid'));
+        await page.goBack();
+        assert.equal(await page.locator('.city').count(), 5);
+        const phone = await browser.newPage({ viewport: {width:375,height:780}, isMobile:true, hasTouch:true, reducedMotion:'reduce' });
+        await phone.goto(file);
+        await phone.tap('.zoom');
+        await phone.tap('.city[href$="#san-jose/stanford"] text');
+        await phone.waitForURL(url => url.href.endsWith('albums.html?lang=en#san-jose/stanford'), {timeout: 4000});
+        assert.deepEqual(errors, []);
+        console.log('Offline map, previews, zoom, touch, 7 multi-stop regions × 4 languages × 6 widths OK');
+    } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,0 +1,12 @@
+{
+  "name": "clara-photography",
+  "private": true,
+  "scripts": {
+    "photos": "node tools/photos.cjs",
+    "test": "node tests/places.cjs && node tests/motion.cjs && node tests/site.cjs && node tests/trips.cjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.58.0",
+    "sharp": "^0.34.5"
+  }
+}

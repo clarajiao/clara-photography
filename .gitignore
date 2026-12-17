@@ -1,0 +1,14 @@
+.DS_Store
+
+/Photo Inbox/
+/node_modules/
+*.heic
+*.HEIC
+*.jpg
+*.JPG
+*.jpeg
+*.JPEG
+*.png
+*.PNG
+.env
+.env.*

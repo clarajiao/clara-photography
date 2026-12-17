@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#5c1715">
+    <title>Albums · Clara’s Photographs</title>
+    <link rel="stylesheet" href="../css/site.css">
+    <link rel="stylesheet" href="../css/albums.css">
+    <script defer src="../js/site.js"></script>
+    <script defer src="../data/albums.js"></script>
+    <script defer src="../data/trips.js"></script>
+    <script defer src="../data/world.js"></script>
+    <script defer src="../js/trip-art.js"></script>
+    <script defer src="../js/albums.js"></script>
+    <script defer src="../js/trips.js"></script>
+</head>
+<body data-page="albums">
+    <header></header>
+    <main>
+        <section id="archive">
+            <blockquote>
+                <p data-copy="quote"></p>
+                <cite data-copy="author"></cite>
+            </blockquote>
+            <div class="covers"></div>
+        </section>
+        <section class="spread" aria-labelledby="journey" hidden>
+            <a class="back-to-albums" href="#archive">← <span data-copy="albums"></span></a>
+            <div class="headline">
+                <h1 id="journey" tabindex="-1"></h1>
+                <span class="when"></span>
+            </div>
+            <div class="stops"></div>
+            <figure>
+                <button type="button" class="picture"></button>
+                <figcaption>
+                    <div aria-live="polite" class="description">
+                        <a class="locate"></a>
+                        <span class="caption"></span>
+                    </div>
+                    <div class="turn">
+                        <button type="button" class="previous">←</button>
+                        <span class="counter"></span>
+                        <button type="button" class="next">→</button>
+                    </div>
+                </figcaption>
+            </figure>
+        </section>
+        <dialog class="viewer">
+            <button type="button" class="close-viewer">×</button>
+            <div class="enlargement"></div>
+            <div class="viewer-info">
+                <span class="viewer-caption"></span>
+                <div class="turn">
+                    <button type="button" class="previous">←</button>
+                    <span class="counter"></span>
+                    <button type="button" class="next">→</button>
+                </div>
+            </div>
+        </dialog>
+    </main>
+    <footer></footer>
+</body>
+</html>

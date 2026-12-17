@@ -1,0 +1,142 @@
+main { width: min(1200px, 100% - 2 * var(--gutter)); margin: 0 auto 10vw; position: relative; }
+#archive { position: relative; }
+blockquote {
+    position: absolute; right: 4%; top: 0; width: 33%; padding-top: 4.5%;
+    font-size: clamp(1.12rem, 1.85vw, 1.5rem); line-height: 1.2; color: #fffb;
+}
+cite { display: block; margin-top: 1.1em; font-style: normal; }
+.covers { display: grid; grid-template-columns: 1fr 1fr; padding-top: 16%; gap: clamp(70px, 9vw, 130px) 3%; align-items: start; }
+.album {
+    display: block; width: 79%;
+    font-size: clamp(1.4rem, 2.6vw, 2rem); line-height: 1.2;
+    scroll-margin: 2rem;
+}
+.album-date { white-space: nowrap; }
+/* On touch screens the photographs stay at full brightness. */
+@media (hover: hover) and (pointer: fine) {
+    .album { opacity: .7; transition: opacity .5s ease; }
+    .album:hover, .album:focus-visible { opacity: 1; }
+    .cursor-dot-outline { width: 45px; height: 45px; margin: -22.5px; }
+    .custom-cursor .cursor-dot-outline { opacity: .4; }
+    .cursor-dot, .cursor-dot-outline { transition: opacity .3s ease-in-out, scale .3s ease-in-out; }
+    .custom-cursor:has(.album:hover) :is(.cursor-dot, .cursor-dot-outline) { scale: 1.5; }
+}
+.album img { width: 100%; object-fit: cover; aspect-ratio: 1; margin-top: .2rem; }
+/* These offsets belong to the positions in the sequence. New trips inherit
+   the opening composition even when the first photo changes. */
+.album:nth-child(even) { justify-self: end; margin-top: 45%; }
+.album:where(:nth-child(odd):not(:first-child)) { margin-top: -30%; }
+.album:first-child { width: 64%; margin-left: 29%; }
+.album:nth-child(16n+3) { width: 92%; margin-top: -38%; }
+.album:nth-child(16n+4) { width: 67%; margin: 15% 21% 0 0; }
+.album:nth-child(16n+5) { width: 84%; margin: 0 0 0 10%; }
+.album:nth-child(16n+6) { width: 70%; margin: 53% 8% 0 0; }
+.album:nth-child(16n+7) { width: 74%; margin-top: -36%; }
+.album:nth-child(16n+8) { width: 92%; margin-top: 26%; }
+.album:nth-child(16n+9) { width: 68%; margin: -19% 0 0 13%; }
+.album:nth-child(16n+10) { width: 79%; margin: 56% 4% 0 0; }
+.album:nth-child(16n+11) { width: 66%; margin: -17% 0 0 27%; }
+.album:nth-child(16n+12) { width: 70%; margin: 36% 14% 0 0; }
+.album:nth-child(16n+14) { width: 86%; margin-top: 52%; }
+.album:nth-child(16n+15) { width: 77%; margin: -10% 0 0 16%; }
+.album:nth-child(16n+16) { width: 68%; margin: 65% 9% 0 0; }
+
+/* Reserve each photograph's natural proportions before it loads. */
+#pitts img { aspect-ratio: 755 / 735; }
+#nyc img { aspect-ratio: 1355 / 1440; }
+#hk img { aspect-ratio: 1419 / 1059; }
+#boston img { aspect-ratio: 720 / 822; }
+#barcelona img { aspect-ratio: 918 / 1170; }
+#paris img { aspect-ratio: 772 / 1008; }
+.trip-cover img { aspect-ratio: auto var(--ratio, 4 / 3); object-fit: contain; }
+#cover-spain, #cover-charleston { --ratio: 3 / 4; }
+#cover-las-vegas { --ratio: 9 / 16; }
+#cover-north-carolina { --ratio: 1080 / 956; }
+#cover-japan, #cover-sicily, #cover-portugal, #cover-greece { --ratio: 16 / 9; }
+/* The tall canyon view leaves space beside it for the next photograph. */
+@media (min-width: 701px) {
+    /* Leave room for the sticky header and a two-line date when returning. */
+    #cover-las-vegas { max-width: max(16rem, (100svh - var(--header-height) - 7rem) * 9 / 16); }
+    #cover-las-vegas:nth-child(4) + .album { margin-top: -74%; }
+    #cover-las-vegas:nth-child(4) + .album + .album { margin-top: 21%; }
+}
+@media (max-width: 1000px) {
+    blockquote { width: 40%; right: 0; }
+    .album { font-size: clamp(1.15rem, 2.6vw, 1.6rem); }
+    .album:first-child { width: 84%; margin-left: 8%; }
+    .album:nth-child(2) { margin-top: 63%; }
+    .album:nth-child(16n+4), .album:nth-child(16n+16) { width: 85%; margin-right: 8%; }
+}
+@media (max-width: 700px) {
+    main { margin-bottom: 4rem; }
+    blockquote { position: static; width: min(84%, 21rem); margin: 2rem 0 0 auto; padding: 0; line-height: 1.35; }
+    .covers { display: flex; flex-direction: column; gap: clamp(3.5rem, 16vw, 6rem); padding-top: 3rem; }
+    #archive .album { width: 82%; margin: 0; font-size: clamp(1.13rem, 5.2vw, 1.48rem); }
+    #archive .album:nth-child(even) { align-self: flex-end; }
+    #archive .album:nth-child(5n+1) { width: 74%; margin-left: 6%; }
+    #archive .album:nth-child(5n+2) { width: 91%; }
+    #archive .album:nth-child(5n+4) { width: 68%; margin-right: 10%; }
+}
+
+/* Only a selected trip opens its photographs and controls. */
+.spread { width: min(100%, 960px); margin: auto; padding-top: clamp(1.25rem, 3vw, 3rem); color: #fff6ea; }
+.back-to-albums { display: inline-block; min-height: 44px; color: #f2cfb8; font-size: 1.1rem; }
+.headline, .spread figcaption, .viewer-info {
+    display: flex; justify-content: space-between; align-items: baseline; gap: .75rem;
+}
+#journey:focus { outline: none; }
+h1 { font-weight: 400; font-size: clamp(2.2rem, 4.2vw, 4rem); line-height: 1.05; letter-spacing: -.025em; }
+h1:lang(zh), h1:lang(ja), h1:lang(ko) { font-family: 'Songti SC', 'Hiragino Mincho ProN', 'AppleMyungjo', serif; font-size: clamp(2rem, 3.6vw, 3rem); }
+.when, .counter {
+    font: .84rem var(--sans); color: #f2cfb8; font-variant-numeric: tabular-nums; letter-spacing: .02em; white-space: nowrap;
+}
+.stops {
+    display: flex; flex-wrap: wrap; gap: 0 clamp(13px, 2vw, 32px); color: #ffebd7bd;
+    font-style: italic; line-height: 2.55rem; min-height: 2.55rem; margin: .45rem 0 .9rem;
+    font-size: clamp(1rem, 1.4vw, 1.25rem);
+}
+.stops:not(:lang(en)) { font-style: normal; }
+.stops a:hover, .stops [aria-current], .locate:hover, .back-to-albums:hover { color: white; text-decoration: underline; text-underline-offset: .4em; }
+.picture { position: relative; display: grid; width: 100%; height: clamp(300px, 57svh, 700px); place-items: center; overflow: hidden; }
+.picture > * { position: absolute; inset: 0; display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; animation: print-in .36s ease-out; }
+.locator { max-width: 100%; }
+.picture:has(.tile-sheet) { container-type: size; }
+.picture > .tile-sheet, .enlargement > .tile-sheet {
+    display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+    gap: 3px; width: auto; height: 100%; max-width: 100%; margin: auto; aspect-ratio: 1;
+}
+.tile-sheet img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: cover; }
+.enlargement:has(.tile-sheet) { container-type: size; display: grid; place-items: center; }
+.picture > .tile-sheet, .enlargement > .tile-sheet { width: min(100cqw, 100cqh); height: auto; }
+@keyframes print-in { from { opacity: .66; } }
+.spread figcaption { align-items: flex-start; padding-top: .85rem; }
+.description { font-size: 1.1rem; line-height: 1.5; }
+.caption { display: block; font-size: 1rem; color: #fff1e3bf; }
+.turn:not([hidden]) { display: flex; align-items: center; }
+.turn button, .close-viewer { font-size: 1.55rem; min-width: 40px; min-height: 44px; }
+.turn button:hover { color: #edc699; }
+.viewer {
+    background: #270b0a; color: #fff6ea; border: none; padding: 3.5rem 4vw 1.25rem;
+    width: 100%; max-width: none; height: 100%; max-height: none;
+}
+.viewer[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: .5rem; }
+body:has(.viewer[open]) { overflow: hidden; }
+body.custom-cursor .viewer, body.custom-cursor .viewer * { cursor: auto; }
+body.custom-cursor .viewer button { cursor: pointer; }
+.close-viewer { position: absolute; right: 2vw; top: .4rem; font-size: 2rem; }
+.enlargement > * { width: 100%; height: 100%; object-fit: contain; }
+.viewer-info { align-items: center; }
+@media (max-width: 820px) {
+    .picture { height: clamp(260px, 50svh, 600px); }
+    .stops { margin: .4rem 0 .75rem; font-size: 1rem; }
+    .when, .counter { font-size: .76rem; }
+}
+@media (max-width: 520px) {
+    .headline { flex-wrap: wrap; gap: .55rem; }
+    .description { font-size: 1rem; }
+    .caption { font-size: .94rem; }
+    .turn button { min-width: 40px; }
+    .turn { flex-shrink: 0; }
+    .viewer-info { flex-direction: column; }
+    .stops { column-gap: .85rem; }
+}

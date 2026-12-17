@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#5c1715">
+    <title>Places · Clara’s Photographs</title>
+    <link rel="stylesheet" href="../css/site.css">
+    <link rel="stylesheet" href="../css/places.css">
+    <script defer src="../js/site.js"></script>
+    <script defer src="../data/albums.js"></script>
+    <script defer src="../data/trips.js"></script>
+    <script defer src="../data/world.js"></script>
+    <script defer src="../js/trip-art.js"></script>
+    <script defer src="../js/city-map.js"></script>
+    <script defer src="../js/places.js"></script>
+</head>
+<body data-page="places">
+    <header></header>
+    <main>
+        <div class="atlas">
+            <div class="map-frame">
+                <div class="map-window">
+                    <svg class="world" viewBox="0 0 1200 560" aria-hidden="true">
+                        <defs>
+                            <radialGradient id="fade">
+                                <stop offset="55%" stop-color="white"/>
+                                <stop offset="100%" stop-color="white" stop-opacity="0"/>
+                            </radialGradient>
+                            <mask id="edges">
+                                <rect width="1200" height="560" fill="url(#fade)"/>
+                            </mask>
+                        </defs>
+                        <rect width="1200" height="560" fill="var(--wine)"/>
+                        <g class="grid" mask="url(#edges)"></g>
+                        <g class="land" transform="scale(.1)"></g>
+                        <image class="relief" href="../images/atlas-relief.webp" width="1200" height="560"/>
+                        <g class="seas"></g>
+                        <g class="markers"></g>
+                    </svg>
+                    <svg class="annotation" viewBox="0 0 1200 560" aria-hidden="true">
+                        <g class="compass" transform="translate(136 432)">
+                            <circle r="26"/>
+                            <circle r="34" stroke-dasharray=".8 5.88" stroke-width="4"/>
+                            <path d="M0-42 5-5 32 0 5 5 0 42 -5 5 -32 0 -5-5Z"/>
+                            <path class="ink" d="M0 0V-42L5-5ZM0 0H32L5 5ZM0 0V42L-5 5ZM0 0H-32L-5-5Z"/>
+                            <text y="-51" text-anchor="middle">N</text>
+                        </g>
+                        <g class="callout"></g>
+                    </svg>
+                    <svg class="cities" role="group"></svg>
+                </div>
+                <button class="zoom" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="10" cy="10" r="7"/>
+                        <path d="M15 15l6 6M6.5 10h7"/>
+                        <path class="plus" d="M10 6.5v7"/>
+                    </svg>
+                    <span></span>
+                </button>
+            </div>
+            <div class="regions" role="group"></div>
+        </div>
+        <aside class="route" id="route" aria-live="polite"></aside>
+    </main>
+    <footer></footer>
+</body>
+</html>

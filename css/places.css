@@ -1,0 +1,202 @@
+main {
+    display: grid; grid-template-columns: minmax(0, 1fr) clamp(245px, 22vw, 330px);
+    gap: 3.5vw; width: min(100% - 2 * var(--gutter), 1800px); margin: auto;
+    align-items: center; padding: clamp(1.5rem, 4vw, 5rem) 0;
+}
+.atlas { min-width: 0; }
+.map-frame {
+    position: relative; overflow: hidden; isolation: isolate;
+    --paper: #ffebcf;
+    --gold: #e4bb88;
+}
+.map-window { position: relative; overflow: hidden; }
+.world, .annotation { display: block; width: 100%; height: auto; }
+.world { transform-origin: 0 0; }
+.world, .callout.tracking { transition: transform .66s cubic-bezier(.23,.78,.28,1); }
+.annotation { position: absolute; inset: 0; pointer-events: none; }
+.map-window::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    box-shadow: inset 0 0 2px 2px var(--wine);
+}
+.close .map-window::after {
+    background: linear-gradient(90deg, var(--wine), transparent 6% 94%, var(--wine)),
+        linear-gradient(180deg, var(--wine), transparent 10% 90%, var(--wine));
+}
+.grid { fill: none; stroke: #ffd6ae; stroke-width: .7; opacity: .25; pointer-events: none; }
+.close .grid { opacity: .08; }
+.close .land { stroke-width: 2.7; }
+.land { fill: #aa736a; stroke: #60201c; stroke-width: 4.2; stroke-linejoin: round; pointer-events: none; }
+.world [data-region] { cursor: pointer; pointer-events: visiblePainted; }
+.land [data-region] { fill: #dcac91; transition: fill .28s; }
+.land .preview, .land .selected { fill: #f9dfb5; }
+.land .lakes { fill: var(--wine); stroke-width: 2; }
+.relief { pointer-events: none; mix-blend-mode: soft-light; opacity: .96; }
+.seas {
+    fill: #f6d1b4; opacity: .57; font-size: 17px; font-style: italic;
+    letter-spacing: 2px; text-anchor: middle; pointer-events: none; transition: opacity .18s;
+}
+.markers circle { fill: var(--wine); stroke: var(--paper); stroke-width: 1.7; }
+.markers .selected { fill: transparent; stroke: transparent; }
+.close .markers circle { r: 2px; stroke-width: .55; }
+.close .seas, .close .compass { opacity: 0; }
+.compass { fill: none; stroke: var(--gold); stroke-width: 1; opacity: .78; }
+.compass .ink, .compass text { fill: var(--gold); stroke: none; }
+.compass text { font-size: 16px; }
+.callout > g { animation: label-in .38s ease-out both; }
+.callout > .wait-for-map { animation-delay: .38s; }
+.callout.tracking > g { animation: none; }
+@keyframes label-in { from { opacity: 0; } }
+.callout .halo { fill: #6d171324; stroke: #691714; stroke-width: 1.3; }
+.callout .center { fill: #5c1715; stroke: #fff1cc; stroke-width: 2; }
+.callout path { stroke: var(--paper); stroke-width: 1.2; fill: none; }
+.callout text {
+    font-size: 23px; fill: var(--paper); font-style: italic; stroke: #511913b3;
+    stroke-width: 3px; paint-order: stroke; stroke-linejoin: round;
+}
+.cities, .mapped .callout, .mapped .markers { display: none; }
+.mapped .map-window { min-height: 310px; }
+.mapped .world.resizing { transition: none; }
+.mapped .cities {
+    display: block; position: absolute; inset: 0; z-index: 1;
+    width: 100%; height: 100%; pointer-events: none;
+    font-size: clamp(15px, 1.48vw, 21px);
+}
+.mapped .map-window::after {
+    background: linear-gradient(90deg, var(--wine), #5c1715a6 14%, transparent 29% 71%, #5c1715a6 86%, var(--wine)),
+        linear-gradient(180deg, var(--wine), transparent 14% 86%, var(--wine));
+}
+.mapped .land, .mapped .land .lakes { stroke-width: calc(6 * var(--map-unit)); }
+.mapped .grid { stroke-width: calc(.65 * var(--map-unit)); opacity: .16; }
+.mapped .land path:not(.selected, .preview, .lakes) { fill: #93554d; }
+.mapped .relief { opacity: .76; }
+.city, .city-halo { animation: label-in .25s .43s ease-out both; }
+.city text {
+    fill: #fff4e0; stroke: #5c1715bd; stroke-width: 3px;
+    stroke-linejoin: round; paint-order: stroke;
+}
+.city:lang(en) text { font-style: italic; }
+.city.inland text { fill: var(--wine); stroke: var(--paper); }
+.city.inland path { stroke: var(--wine); filter: none; }
+.city path {
+    stroke: #ffebcf; stroke-width: 1; fill: none;
+    filter: drop-shadow(0 0 1px var(--wine));
+}
+.city circle { fill: var(--wine); stroke: #fff1cc; stroke-width: 1.4; }
+g.city circle { fill: #fff1cc; stroke: var(--wine); }
+g.city text { fill: #f5dac1; }
+.city rect, .city text, .city:not(.crowded) circle { pointer-events: all; }
+a.city rect, a.city:not(.crowded) circle, a.city text { cursor: pointer; }
+.city.crowded circle { r: 2.7px; stroke-width: 1px; }
+a.city:focus { outline: none; }
+.city[aria-current] text, .city:focus-visible text, a.city:hover text {
+    fill: #ffd79d; text-decoration: underline; text-underline-offset: .2em;
+}
+.city.inland[aria-current] text, .city.inland:focus-visible text, a.city.inland:hover text { fill: #45100e; }
+.city-halo { fill: none; stroke: var(--wine); stroke-width: 1.4; }
+.city[aria-current] path { stroke-width: 1.7; }
+.zoom {
+    z-index: 2;
+    display: flex; align-items: center; gap: .48rem; min-height: 44px;
+    position: absolute; bottom: 0; right: .6rem; font-size: 1rem;
+    color: var(--paper); opacity: .88; transition: opacity .2s;
+}
+.zoom svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.zoom:hover { opacity: 1; }
+.zoom:focus-visible { outline-offset: -1px; }
+.close .zoom { background: var(--wine); padding: 0 .8rem; }
+.close .plus { display: none; }
+@media (max-width: 700px) {
+    .seas { display: none; }
+    .mapped .map-window::after {
+        background: linear-gradient(90deg, var(--wine), transparent 24% 76%, var(--wine)),
+            linear-gradient(180deg, var(--wine), transparent 30% 70%, var(--wine));
+    }
+    .mapped .cities { font-size: clamp(12.5px, 3.65vw, 15px); }
+    .mapped .map-window { min-height: clamp(320px, 86vw, 390px); }
+    .callout text { font-size: 30px; }
+    .compass { transform: translate(139px,430px) scale(1.25); }
+    .map-frame { padding-bottom: 26px; }
+    .zoom { font-size: .86rem; bottom: -4px; right: .2rem; }
+    .markers circle { r: 7px; }
+    .callout .center { r: 8px; }
+    .callout .halo { r: 18px; }
+}
+@media (max-width: 700px), (min-width: 861px) and (max-width: 1060px) {
+    .mapped { padding-bottom: 44px; }
+    .mapped .zoom { right: 0; padding-inline: .45rem; }
+}
+.regions { display: flex; flex-wrap: wrap; gap: 0 clamp(16px, 1.8vw, 2rem); justify-content: center; margin-top: 2.2rem; }
+.regions button {
+    font-size: clamp(1rem, 1.5vw, 1.45rem); min-height: 44px;
+    border-bottom: 1px solid transparent; opacity: .7; transition: opacity .18s, border-color .18s;
+}
+.regions button.preview, .regions button[aria-pressed=true] { opacity: 1; }
+.regions button[aria-pressed=true] { border-color: currentColor; }
+.route { align-self: stretch; border-left: 1px solid #ffede54d; padding-left: 3vw; display: grid; align-items: center; }
+.route-content { animation: enter .32s ease-out; }
+@keyframes enter { from { opacity: .3; transform: translateY(6px); } }
+h1 { font-size: clamp(1.7rem, 2.7vw, 3rem); font-weight: normal; line-height: 1.08; }
+.route p { margin-top: 1rem; font-size: 1.25rem; opacity: .8; font-style: italic; }
+.postcard { display: block; margin: 1.4rem 0 .9rem; position: relative; overflow: hidden; }
+.postcard .locator { display: block; width: 100%; aspect-ratio: 1.55; animation: photo-in .25s ease-out; }
+.postcard small { display: block; margin-bottom: .25rem; }
+.postcard img { width: 100%; aspect-ratio: 1.55; object-fit: cover; transition: transform .45s; animation: photo-in .25s ease-out; }
+@keyframes photo-in { from { opacity: .72; } }
+.postcard:hover img { transform: scale(1.04); }
+.postcard span {
+    display: block; position: absolute; inset: auto 0 0; padding: 2rem .8rem .7rem;
+    background: linear-gradient(transparent, #1b0605ad); font: 500 .86rem var(--sans); color: white;
+}
+.route ul { margin: 0; padding: 0; list-style: none; }
+.route li { display: flex; align-items: center; position: relative; min-height: 2.15rem; padding-left: 2.25rem; }
+.route li::before { content: ''; position: absolute; left: 6px; width: 17px; height: 100%; border-left: 1px dashed #fff9; }
+.route li:first-child::before { top: 50%; }
+.route li:last-child::before { bottom: 50%; height: 50%; }
+.route li:only-child::before { display: none; }
+.route li::after { content: ''; position: absolute; left: 6px; width: 15px; border-top: 1px dashed #fff9; }
+.route li > *::before {
+    content: ''; position: absolute; left: 20px; top: calc(50% - 3px); border-radius: 50%;
+    width: 7px; height: 7px; background: currentColor;
+}
+.route li > span { color: #ffffffbd; }
+.route li a { font-size: 1.2rem; padding-block: 6px; }
+.route li a::after { content: '\a0↗'; font: .8em var(--sans); }
+.route li a:hover, .route li a[aria-current] { text-decoration: underline; text-underline-offset: .22em; }
+.route li a[aria-current] { color: #ffdaa5; }
+.route li a[aria-current]::before { box-shadow: 0 0 0 2px var(--wine), 0 0 0 3px #ffd5a480; }
+/* Keep the atlas in place when a longer itinerary is selected. */
+@media (min-width: 861px) {
+    .route { min-height: clamp(470px, 36vw, 550px); }
+    .long-route { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .4rem; }
+    .long-route li { padding-left: 13px; font-size: clamp(.85rem, 1.05vw, 1rem); }
+    .long-route li a { font-size: inherit; }
+    .long-route li a::after { font-size: .68em; }
+    .long-route li::before { left: 3px; }
+    .long-route li::after { display: none; }
+    .long-route li > *::before { left: 0; }
+    .long-route li:nth-child(-n+2)::before { top: 50%; height: 50%; }
+    .long-route li:nth-last-child(-n+2)::before { bottom: 50%; height: 50%; }
+}
+@media (max-width: 860px) {
+    main { display: block; }
+    .regions { margin-top: 1rem; }
+    .route { margin-top: 2rem; padding: 1.6rem 0 0; border-left: 0; border-top: 1px solid #ffede54d; }
+    .route-content { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem 5%; align-items: start; }
+    .route h1 { grid-column: 1 / -1; }
+    .postcard { margin: .4rem 0 0; }
+    .postcard img { aspect-ratio: .95; }
+    .postcard span { font-size: .82rem; padding-inline: .6rem; }
+    .postcard .locator + span { position: static; background: transparent; padding: .5rem 0; line-height: 1.5; }
+    .postcard { position: sticky; top: calc(var(--header-height) + 1rem); }
+    .route ul { grid-column: 2; }
+    .route li { min-height: 2.4rem; padding-left: 27px; }
+    .route li a { font-size: 1.05rem; padding: .65rem 0; }
+    .route li::before, .route li::after { left: 0; }
+    .route li > *::before { left: 14px; }
+    .map-frame { margin-top: .5rem; }
+}
+@media (max-width: 480px) {
+    .route li { font-size: .92rem; }
+    .regions { column-gap: 16px; max-width: 310px; margin-inline: auto; }
+    .regions button { font-size: 1.06rem; }
+}
