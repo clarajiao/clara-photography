@@ -13,7 +13,7 @@ for (const trip of trips) {
     const frame = tripFrames.find(f => f.stop.trip === trip && f.photo?.cover === true && f.stop.preview === f.photo);
     if (!frame) continue; // The map keeps all stops, including trips without a chosen cover.
     tripCovers.push({
-        id: 'cover-' + trip.id, name: trip.name, trip, hash: frame.hash,
+        id: 'cover-' + trip.id, name: trip.name, trip, page: trip.page, hash: trip.page ? null : frame.hash,
         cover: frame.photo.file, alt: frame.photo.caption || trip.name
     });
 }
@@ -28,8 +28,8 @@ const cards = wall.map(album => {
     const card = document.createElement(album.page || album.hash ? 'a' : 'figure');
     card.id = album.id;
     card.className = 'album';
+    if (album.trip) card.classList.add('trip-cover');
     if (album.hash) {
-        card.classList.add('trip-cover');
         card.href = album.hash;
         card.addEventListener('click', event => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

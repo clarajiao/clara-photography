@@ -274,6 +274,6 @@ const visits = trips.flatMap(trip => trip.stops.map(stop => {
     const name = stop.name || trip.name;
     const scenic = stop.photos?.filter(p => p.file && !p.detailOnly);
     const preview = scenic?.find(p => p.cover === true) || scenic?.find(p => p.preview === true);
-    return { ...stop, id, name, trip, region: trip.region, page: 'albums.html#' + id,
+    return { ...stop, id, name, trip, region: trip.region, page: stop.page || trip.page || 'albums.html#' + id,
         preview, cover: preview?.file, alt: preview?.caption || name };
 }));

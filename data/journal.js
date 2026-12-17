@@ -211,11 +211,11 @@ const entries = {
         "original": [
             {
                 "lang": "en",
-                "text": "We had Turkish cuisine for lunch and then went for a walk to Randyland, which is a courtyard filled with colorful children's toys (if you hover your mouse over the red bubble on the left, you can see photos of the place)."
+                "text": "We had Turkish cuisine for lunch and then went for a walk to Randyland, which is a courtyard filled with colorful children's toys."
             },
             {
                 "lang": "en",
-                "text": "Finally, we timed our visit to Duquesne Incline to catch the sunset and took the red cable car up the mountain to overlook Pittsburgh. It truly lived up to its reputation as the 'City of Bridges'! (Hover on the ice-cream color bubble to see more bridges!) The yellow sunset and yellow autumn leaves were accompanied by yellow bridges... It seems that yellow is not just the color of autumn, but also the color of Pittsburgh! "
+                "text": "Finally, we timed our visit to Duquesne Incline to catch the sunset and took the red cable car up the mountain to overlook Pittsburgh. It truly lived up to its reputation as the 'City of Bridges'! The yellow sunset and yellow autumn leaves were accompanied by yellow bridges... It seems that yellow is not just the color of autumn, but also the color of Pittsburgh! "
             }
         ],
         "photos": [
@@ -241,7 +241,7 @@ const entries = {
         "original": [
             {
                 "lang": "zh",
-                "text": "午饭吃了一家土耳其菜，然后走走拍拍，散步到Randyland看不知道如何形容的一个堆满了五颜六色儿童玩具的庭院（如果你把鼠标放在左边红色的bubble上可以看到这里的照片）。最后我们卡准日落的时间，到Duquesne Incline坐红色的缆车上山，俯瞰匹兹堡。不愧是“桥梁之城”！黄色日落下的黄色晚霞伴随着黄色枫叶与黄色的桥...... 看来黄色不只是秋天的颜色，更是匹兹堡的颜色呀！"
+                "text": "午饭吃了一家土耳其菜，然后走走拍拍，散步到Randyland看不知道如何形容的一个堆满了五颜六色儿童玩具的庭院。最后我们卡准日落的时间，到Duquesne Incline坐红色的缆车上山，俯瞰匹兹堡。不愧是“桥梁之城”！黄色日落下的黄色晚霞伴随着黄色枫叶与黄色的桥...... 看来黄色不只是秋天的颜色，更是匹兹堡的颜色呀！"
             }
         ],
         "photos": [

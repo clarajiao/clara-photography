@@ -6,21 +6,20 @@
     <meta name="theme-color" content="#5c1715">
     <title>Pittsburgh · Clara’s Photographs</title>
     <link rel="stylesheet" href="../css/site.css?v=2">
-    <link rel="stylesheet" href="../css/01_pitts.css">
+    <link rel="stylesheet" href="../css/notebook.css">
     <script defer src="../js/site.js?v=2"></script>
-    <script defer src="../data/albums.js"></script>
-    <script defer src="../data/journal.js"></script>
-    <script defer src="../js/01_pitts.js"></script>
+    <script defer src="../data/albums.js?v=4"></script>
+    <script defer src="../data/journal.js?v=2"></script>
+    <script defer src="../data/pitts.js"></script>
+    <script defer src="../js/notebook.js"></script>
 </head>
-<body data-page="journal">
+<body id="top" data-page="journal">
     <header></header>
-    <main>
-        <div class="intro">
-            <h1></h1>
-            <p data-copy="bubbles"></p>
-        </div>
-        <div class="chapters"></div>
-    </main>
+    <main></main>
     <footer></footer>
+    <dialog id="print" aria-labelledby="photo-caption">
+        <button type="button" class="close" autofocus>×</button>
+        <figure><img alt=""><figcaption id="photo-caption"></figcaption></figure>
+    </dialog>
 </body>
 </html>

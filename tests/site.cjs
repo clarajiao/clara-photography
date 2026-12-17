@@ -62,6 +62,76 @@ async function checkStickyHeader(page) {
     await page.waitForFunction(() => document.querySelector('header').getBoundingClientRect().top === 0);
     await page.evaluate(() => scrollTo(0, 0));
 }
+async function checkNotebook(page) {
+    const contents = await page.evaluate(() => entries);
+    const source = Object.values(contents).flatMap(entry => entry.photos);
+    const originals = Object.values(contents).flatMap(entry => entry.original.map(p => p.text));
+    const images = page.locator('main img');
+    assert.equal(await page.locator('.bubble, #proofs').count(), 0);
+    assert.equal(await page.locator('.poster img').count(), 3);
+    assert.equal(await page.locator('#people img').count(), 1);
+    assert.equal(await page.locator('#overlook .vista').count(), 2);
+    for (const file of source) assert.ok((await stat(path.join('images', file))).size);
+    const paths = await images.evaluateAll(async nodes => Promise.all(nodes.map(async img => {
+        img.loading = 'eager';
+        await img.decode();
+        return img.getAttribute('src').replace('../images/', '').replace('-1602.webp', '.webp');
+    })));
+    assert.deepEqual(paths.sort(), source.sort());
+    assert.deepEqual((await page.locator('.journal p').allTextContents()).sort(), originals.sort());
+
+    for (const mode of ['compact', 'roomy']) {
+        await page.click(`button[data-density=${mode}]`);
+        assert.equal(await page.getAttribute('main', 'data-density'), mode);
+        assert.equal(new URL(page.url()).searchParams.get('density'), mode);
+        for (const [width, height] of [[390, 844], [590, 360], [820, 390], [768, 1024], [1420, 830]]) {
+            await page.setViewportSize({ width, height });
+            const problems = await page.evaluate(async () => {
+                await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+                const box = node => node.getBoundingClientRect();
+                const issues = [];
+                for (const img of document.querySelectorAll('main img')) {
+                    const r = box(img);
+                    const expected = r.width * img.naturalHeight / img.naturalWidth;
+                    if (Math.abs(r.height - expected) > 0.6 || r.width < 1 || r.height > innerHeight ||
+                        r.width > img.naturalWidth || r.left < 0 || r.right > innerWidth) issues.push(img.src);
+                }
+                for (const flow of document.querySelectorAll('.flow, .feature')) {
+                    const cells = [...flow.querySelectorAll('.picture, .fragment')].map(box);
+                    cells.forEach((a, i) => {
+                        if (a.bottom > box(flow).bottom + 1 || cells.slice(i + 1).some(b =>
+                            a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)) {
+                            issues.push('Overlapping photographs in ' + flow.parentElement.id);
+                        }
+                    });
+                }
+                const column = box(document.querySelector('.flow img')).width;
+                for (const wide of document.querySelectorAll('#overlook .vista img')) {
+                    if (wide.naturalWidth !== 1602 || box(wide).width < column * 1.65) issues.push('Small panorama');
+                }
+                return issues;
+            });
+            assert.deepEqual(problems, [], [mode, width, height].join(' '));
+        }
+    }
+    await page.locator('#overlook .vista button').first().click();
+    assert.equal(await page.getAttribute('#print[open] img', 'src'), await page.locator('#overlook img').first().getAttribute('src'));
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible('#print'), false);
+    await page.click('#spring summary');
+    await chooseLanguage(page, 'ja');
+    assert.ok(await page.isVisible('#spring .journal'));
+    assert.deepEqual((await page.locator('.journal p').allTextContents()).sort(), originals);
+    await page.evaluate(() => { entries.light_blue.translations = { ko: '봄꽃' }; });
+    await chooseLanguage(page, 'ko');
+    assert.equal(await page.textContent('#spring .journal p[lang=ko]'), '봄꽃');
+    await page.click('#spring .edition');
+    assert.deepEqual((await page.locator('.journal p').allTextContents()).sort(), originals);
+    assert.match(await page.getAttribute('.map-link', 'href'), /places\.html\?lang=ko#zoom\/pitts$/);
+    assert.match(await page.locator('.end a').first().getAttribute('href'), /albums\.html\?lang=ko#pitts$/);
+    console.log('Notebook photos, original aspect ratios, featured views, reading, translations and lightbox OK');
+}
+
 async function main() {
     const browser = await chromium.launch({ channel: 'chrome' });
     const errors = [];
@@ -98,29 +168,7 @@ async function main() {
             console.log(name, 'header, footer and layout in 4 languages × 10 widths OK');
         }
         await checkStickyHeader(page);
-        const contents = await page.evaluate(() => entries);
-        for (const [name, entry] of Object.entries(contents)) {
-            for (const src of entry.photos) assert((await stat(path.join('images',src))).size > 0);
-            const button = page.locator('#' + name);
-            await button.click();
-            await page.waitForSelector('section[data-color=' + name + ']');
-            const section = page.locator('section[data-color=' + name + ']');
-            assert.deepEqual(await section.locator('.journal p').allTextContents(), entry.original.map(p => p.text));
-            assert.deepEqual(await section.locator('img').evaluateAll(images => images.map(i => i.getAttribute('src'))), entry.photos.map(p => '../images/' + p));
-            await section.locator('img').evaluateAll(images => Promise.all(images.map(i => i.decode())));
-        }
-        await page.evaluate(() => {
-            for (const id of ['dark_blue', 'orange', 'light_pink', 'light_blue']) document.getElementById(id).click();
-        });
-        await page.waitForSelector('.spring[data-color=light_blue]');
-        await chooseLanguage(page, 'ja');
-        assert.equal(await page.getAttribute('.spring .journal p', 'lang'), 'zh');
-        await page.evaluate(() => { entries.light_blue.translations = { ko: '봄꽃' }; });
-        await chooseLanguage(page, 'ko');
-        assert.equal(await page.textContent('.spring .journal p'), '봄꽃');
-        await page.click('.spring .edition');
-        assert.equal(await page.textContent('.spring .journal p'), contents.light_blue.original[0].text);
-        console.log('All photo sets, rapid changes, translation and original fallback OK');
+        await checkNotebook(page);
         await page.click('[data-copy=places]');
         await page.waitForLoadState('domcontentloaded');
         assert.equal(await page.getAttribute('html','lang'), 'ko');
@@ -174,8 +222,12 @@ async function main() {
         await phone.tap('button[data-region=CN]');
         await phone.tap('button[data-region=US]');
         await phone.tap('.postcard');
-        await phone.tap('#dark_blue');
-        await phone.waitForSelector('.spring[data-color=dark_blue]');
+        await phone.tap('.contents a[href="#spring"]');
+        await phone.locator('#spring .picture button').first().tap();
+        await phone.waitForSelector('#print[open]');
+        await phone.tap('#print .close');
+        await phone.tap('#spring summary');
+        assert.ok(await phone.isVisible('#spring .manuscript'));
         assert.equal(await phone.locator('.custom-cursor').count(), 0);
         assert.deepEqual(errors, []);
         console.log('Navigation, all regions, portraits, touch and reduced motion OK');
