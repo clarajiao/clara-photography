@@ -84,6 +84,7 @@ const notebook = (() => {
                     photo(entries.light_pink, 2, 955, 1273, "Morewood Ave."),
                     photo(entries.orange, 3, 1280, 825, "Shadyside"),
                     photo(entries.light_pink, 1, 885, 1273, "Shadyside"),
+                    photo(entries.light_purple, 2, 885, 1272, "Under the cherry tree"),
                     photo(entries.light_pink, 3, 810, 1077, "Carnegie Mellon"),
                     photo(entries.light_pink, 4, 807, 1077, "Carnegie Mellon"),
                     { excerpt: {
@@ -104,11 +105,6 @@ const notebook = (() => {
                     photo(entries.dark_blue, 1, 885, 1273, "CMU")
                 ]
             }
-        ],
-        portrait: {
-            id: 'people', title: ["Under the cherry tree","樱花树下的两个人","벚나무 아래 두 사람","桜の下のふたり"],
-            place: 'Pittsburgh, PA',
-            photo: photo(entries.light_purple, 2, 885, 1272, "Under the cherry tree")
-        }
+        ]
     };
 })();

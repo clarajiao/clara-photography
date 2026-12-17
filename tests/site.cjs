@@ -69,7 +69,12 @@ async function checkNotebook(page) {
     const images = page.locator('main img');
     assert.equal(await page.locator('.bubble, #proofs').count(), 0);
     assert.equal(await page.locator('.poster img').count(), 3);
-    assert.equal(await page.locator('#people img').count(), 1);
+    assert.equal(await page.locator('#people, .contents a[href="#people"]').count(), 0);
+    assert.deepEqual(await page.locator('.contents a').evaluateAll(links => links.map(link => link.hash)),
+        ['#autumn', '#houses', '#spring']);
+    const cherryTree = page.locator('#spring .flow img[src$="pitts_light_purple_2.webp"]');
+    assert.equal(await cherryTree.count(), 1);
+    assert.equal(await cherryTree.getAttribute('alt'), contents.light_purple.captions[1]);
     assert.equal(await page.locator('#overlook .vista').count(), 2);
     for (const file of source) assert.ok((await stat(path.join('images', file))).size);
     const paths = await images.evaluateAll(async nodes => Promise.all(nodes.map(async img => {
@@ -118,6 +123,9 @@ async function checkNotebook(page) {
     assert.equal(await page.getAttribute('#print[open] img', 'src'), await page.locator('#overlook img').first().getAttribute('src'));
     await page.keyboard.press('Escape');
     assert.equal(await page.isVisible('#print'), false);
+    await cherryTree.click();
+    assert.ok((await page.textContent('#print[open] figcaption')).includes(contents.light_purple.captions[1]));
+    await page.keyboard.press('Escape');
     await page.click('#spring summary');
     await chooseLanguage(page, 'ja');
     assert.ok(await page.isVisible('#spring .journal'));
