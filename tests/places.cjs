@@ -8,6 +8,7 @@ const chooseLanguage = require('./language.cjs');
 const file = pathToFileURL(path.resolve('html/places.html')).href;
 
 async function checkTerrain(page) {
+    await page.setViewportSize({ width: 1512, height: 832 });
     await page.goto(file + '?lang=en');
     const atlas = page.locator('.atlas');
     const world = await page.locator('.world').boundingBox();
@@ -84,6 +85,7 @@ function checkCities(sweep) {
     const overlap = (a,b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     if (!items.length || items.length !== stops.length) errors.push('Missing places');
     const boxes = [];
+    const targets = [];
     for (const [i, item] of items.entries()) {
         const text = item.querySelector('text');
         const label = text.textContent;
@@ -93,9 +95,18 @@ function checkCities(sweep) {
         if (overlap(bounds, zoom)) errors.push(label + ' under zoom');
         for (const [prev, name] of boxes) if (overlap(bounds, prev)) errors.push(name + ' overlaps ' + label);
         boxes.push([bounds, label]);
-        if (activeRegion === 'CA' && items.some(city => overlap(bounds, city.querySelector('circle').getBoundingClientRect()))) {
-            errors.push(label + ' covering a Canadian city marker');
+        if (item.querySelector('path, line, polyline')) errors.push(label + ' has a leader line');
+        if (items.some(city => overlap(bounds, city.querySelector('circle').getBoundingClientRect()))) {
+            errors.push(label + ' covering a city marker');
         }
+        const target = item.querySelector('.hit').getBoundingClientRect();
+        if (target.height < 23.99) errors.push(label + ' tap area too small');
+        for (const [prev, name] of targets) {
+            const dx = Math.min(prev.right, target.right) - Math.max(prev.left, target.left);
+            const dy = Math.min(prev.bottom, target.bottom) - Math.max(prev.top, target.top);
+            if (dx > .01 && dy > .01) errors.push(name + ' shares a tap area with ' + label);
+        }
+        targets.push([target, label]);
         if (item.getAttribute('href') !== stops[i].getAttribute('href')) errors.push('Wrong album for ' + label);
         const stop = stopsFor(activeRegion)[i];
         const point = new DOMPoint(...projectPlace(...stop.location)).matrixTransform(matrix);
@@ -190,7 +201,7 @@ function checkCities(sweep) {
             }
         }
         await region('US');
-        for (const width of [320, 375, 600, 861, 1173, 1440]) {
+        for (const width of [320, 375, 390, 600, 768, 861, 1173, 1440, 1512]) {
             await page.setViewportSize({ width, height: 800 });
             // Reselecting the active language no longer redraws the map. Wait for its ResizeObserver.
             await page.waitForFunction(() => fittedWidth === document.querySelector('.map-window').getBoundingClientRect().width);
@@ -235,6 +246,6 @@ function checkCities(sweep) {
         await phone.tap('.city[href$="#montreal"] text');
         await phone.waitForURL(url => url.href.endsWith('albums.html?lang=zh#montreal'), {timeout: 4000});
         assert.deepEqual(errors, []);
-        console.log('Offline map, previews, zoom, touch, 8 multi-stop regions × 4 languages × 6 widths OK');
+        console.log('Offline map, previews, zoom, touch, 8 multi-stop regions × 4 languages × 9 widths OK');
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

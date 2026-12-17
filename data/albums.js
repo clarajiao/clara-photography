@@ -10,6 +10,7 @@ const albums = [
     },
     {
         id: 'nyc', end: [2022, 12], location: [-74.006, 40.713], region: 'US', name: ['New York City', '纽约', '뉴욕', 'ニューヨーク'],
+        short: ['NYC', '纽约', '뉴욕', 'NY'],
         date: ['Dec 2022', '2022年12月', '2022년 12월', '2022年12月'], cover: 'web/cover_nyc.webp',
         alt: ['The Empire State Building at sunset', '晚霞中的帝国大厦', '노을 속 엠파이어 스테이트 빌딩', '夕焼けのエンパイア・ステート・ビル']
     },

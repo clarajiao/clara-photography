@@ -68,7 +68,12 @@ function terrainDetails(map, layer) {
         active?.classList.remove('inspected');
         active = next;
         active?.classList.add('inspected');
-        note.textContent = active ? title + ' · ' + active.dataset.feature : title;
+        note.textContent = title;
+        if (active) {
+            const feature = document.createElement('span');
+            feature.textContent = ' · ' + active.dataset.feature;
+            note.append(feature);
+        }
     }
     layer.addEventListener('pointerover', e => {
         if (e.pointerType === 'mouse') describe(e.target);
